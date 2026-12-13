@@ -1,12 +1,16 @@
+import '../widgets/app_content_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/colors.dart';
+import 'package:geolocator/geolocator.dart' show Geolocator;
 import '../core/utils/arabic_numbers.dart';
+import '../data/device_location.dart';
 import '../models/delivery_address.dart';
 import '../models/order_record.dart';
 import '../providers/app_provider.dart';
 import '../widgets/design_widgets.dart';
+import '../core/utils/responsive.dart';
 
 const supportPhone = '+966 800 123 4567';
 
@@ -48,16 +52,14 @@ Future<bool> confirmDialog(BuildContext context,
                               : const Color(0xFFF59A23),
                           size: 22)),
                   const SizedBox(height: 12),
-                  Text(title,
+                  AppText(title,
                       style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   Text(message,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                          fontSize: 12,
-                          height: 1.7,
-                          color: Color(0xFF55504D))),
+                          fontSize: 12, height: 1.7, color: Color(0xFF55504D))),
                   const SizedBox(height: 18),
                   Row(children: [
                     Expanded(
@@ -114,12 +116,29 @@ class _SupportScreenState extends State<SupportScreen> {
     super.dispose();
   }
 
-  void send() {
+  bool sending = false;
+
+  Future<void> send() async {
+    if (sending) return;
     if (message.text.trim().isEmpty) {
       showSnack(context, 'يرجى كتابة رسالتك أولاً');
       return;
     }
     FocusScope.of(context).unfocus();
+    setState(() => sending = true);
+    try {
+      await context
+          .read<AppProvider>()
+          .submitSupportTicket(message.text.trim());
+    } catch (_) {
+      if (mounted) {
+        showSnack(context, 'تعذّر إرسال الرسالة. سجّل دخولك وحاول مرة أخرى.');
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+    if (!mounted) return;
     message.clear();
     showSnack(context, 'تم إرسال رسالتك، سنرد عليك في أقرب وقت');
   }
@@ -140,7 +159,7 @@ class _SupportScreenState extends State<SupportScreen> {
                         backgroundColor: fg,
                         child: Icon(icon, size: 19, color: Colors.white)),
                     const SizedBox(height: 8),
-                    Text(title,
+                    AppText(title,
                         style: const TextStyle(
                             fontSize: 13, fontWeight: FontWeight.w800)),
                     Text(sub,
@@ -150,320 +169,96 @@ class _SupportScreenState extends State<SupportScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      body: SafeArea(
-          child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-              children: [
-        ScreenHeading(
-            title: 'المساعدة والدعم', onBack: () => Navigator.pop(context)),
-        Row(children: [
-          contactTile(Icons.phone, 'واتساب', 'متاح ٢٤/٧',
-              const Color(0xFFD0F4DC), const Color(0xFF26CE50), () {
-            Clipboard.setData(const ClipboardData(text: supportPhone));
-            showSnack(context, 'تم نسخ رقم الواتس: $supportPhone');
-          }),
-          const SizedBox(width: 12),
-          contactTile(Icons.headset_mic_outlined, 'اتصال', 'خدمة العملاء',
-              AppColors.deerBlood50, AppColors.deerBlood500, () {
-            Clipboard.setData(const ClipboardData(text: supportPhone));
-            showSnack(context, 'تم نسخ رقم خدمة العملاء: $supportPhone');
-          }),
-        ]),
-        const Padding(
-            padding: EdgeInsets.only(top: 22, bottom: 10),
-            child: Text('الأسئلة الشائعة',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-        DesignPanel(
-            padding: EdgeInsets.zero,
-            radius: 16,
-            child: Column(children: [
-              for (int i = 0; i < faqs.length; i++) ...[
-                InkWell(
-                    onTap: () => setState(() => open = open == i ? null : i),
-                    child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(children: [
-                                Expanded(
-                                    child: Text(faqs[i].$1,
-                                        style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700))),
-                                Icon(
-                                    open == i
-                                        ? Icons.keyboard_arrow_up
-                                        : Icons.keyboard_arrow_down,
-                                    size: 20,
-                                    color: AppColors.textMuted),
-                              ]),
-                              if (open == i)
-                                Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: Text(faqs[i].$2,
-                                        style: const TextStyle(
-                                            fontSize: 12,
-                                            height: 1.7,
-                                            color: AppColors.textMuted))),
-                            ]))),
-                if (i < faqs.length - 1) const Divider(height: 1),
-              ]
-            ])),
-        const Padding(
-            padding: EdgeInsets.only(top: 22, bottom: 10),
-            child: Text('أرسل لنا رسالة',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-        TextField(
-            controller: message,
-            minLines: 4,
-            maxLines: 6,
-            decoration: designInput('اكتب استفسارك أو ملاحظتك هنا')),
-        const SizedBox(height: 14),
-        PrimaryButton(label: 'إرسال', height: 52, onPressed: send),
-      ])));
-}
-
-// ---------------------------------------------------------------------------
-// Payment methods
-// ---------------------------------------------------------------------------
-
-class PaymentMethodsScreen extends StatelessWidget {
-  const PaymentMethodsScreen({super.key});
-
-  void addCard(BuildContext context) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (_) => const _AddCardSheet());
-
-  @override
-  Widget build(BuildContext context) {
-    final app = context.watch<AppProvider>();
-    return Scaffold(
-        body: SafeArea(
-            child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-                children: [
-          ScreenHeading(
-              title: 'طرق الدفع', onBack: () => Navigator.pop(context)),
-          if (app.cards.isEmpty)
-            const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Column(children: [
-                  CircleAvatar(
-                      radius: 32,
-                      backgroundColor: AppColors.deerBlood50,
-                      child: Icon(Icons.credit_card,
-                          size: 30, color: AppColors.deerBlood500)),
-                  SizedBox(height: 12),
-                  Text('لا توجد بطاقات محفوظة',
-                      style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                  SizedBox(height: 4),
-                  Text('أضف بطاقة لتسريع إتمام طلباتك القادمة',
-                      style:
-                          TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                ])),
-          for (final card in app.cards)
-            Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: DesignPanel(
+      body: ContentWidth(
+          maxWidth: 720,
+          child: SafeArea(
+              child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                  children: [
+                ScreenHeading(
+                    title: 'المساعدة والدعم',
+                    onBack: () => Navigator.pop(context)),
+                Row(children: [
+                  contactTile(Icons.phone, 'واتساب', 'متاح ٢٤/٧',
+                      const Color(0xFFD0F4DC), const Color(0xFF26CE50), () {
+                    Clipboard.setData(const ClipboardData(text: supportPhone));
+                    showSnack(context, 'تم نسخ رقم الواتس: $supportPhone');
+                  }),
+                  const SizedBox(width: 12),
+                  contactTile(
+                      Icons.headset_mic_outlined,
+                      'اتصال',
+                      'خدمة العملاء',
+                      AppColors.deerBlood50,
+                      AppColors.deerBlood500, () {
+                    Clipboard.setData(const ClipboardData(text: supportPhone));
+                    showSnack(
+                        context, 'تم نسخ رقم خدمة العملاء: $supportPhone');
+                  }),
+                ]),
+                const Padding(
+                    padding: EdgeInsets.only(top: 22, bottom: 10),
+                    child: AppText('الأسئلة الشائعة',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w800))),
+                DesignPanel(
+                    padding: EdgeInsets.zero,
                     radius: 16,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    child: Row(children: [
-                      const CircleAvatar(
-                          radius: 18,
-                          backgroundColor: Color(0xFFF3E9EA),
-                          child: Icon(Icons.credit_card,
-                              size: 18, color: Color(0xFF30272A))),
-                      const SizedBox(width: 12),
-                      Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                            Text(card.brand,
-                                style: const TextStyle(
-                                    fontSize: 14, fontWeight: FontWeight.w800)),
-                            Text(
-                                '•••• ${ArabicNumbers.convert(card.last4)}  ${card.holder}',
-                                style: const TextStyle(
-                                    fontSize: 11, color: AppColors.textMuted)),
-                          ])),
-                      IconButton(
-                          tooltip: 'حذف البطاقة',
-                          icon: const Icon(Icons.delete_outline,
-                              size: 19, color: AppColors.deerBlood500),
-                          onPressed: () async {
-                            final ok = await confirmDialog(context,
-                                title: 'حذف البطاقة',
-                                message:
-                                    'هل تريد حذف البطاقة المنتهية بـ ${ArabicNumbers.convert(card.last4)}؟',
-                                confirmLabel: 'حذف',
-                                destructive: true,
-                                icon: Icons.delete_outline);
-                            if (ok && context.mounted) app.removeCard(card.id);
-                          }),
-                    ]))),
-          const DesignPanel(
-              radius: 16,
-              color: AppColors.surfaceMuted,
-              child: Row(children: [
-                Icon(Icons.payments_outlined,
-                    size: 20, color: AppColors.deerBlood500),
-                SizedBox(width: 10),
-                Expanded(
-                    child: Text(
-                        'الدفع نقداً أو بالشبكة عند الاستلام متاح دائماً.',
-                        style: TextStyle(fontSize: 12, height: 1.6))),
-              ])),
-          const SizedBox(height: 16),
-          PrimaryButton(
-              label: '+ إضافة بطاقة جديدة',
-              height: 52,
-              onPressed: () => addCard(context)),
-        ])));
-  }
-}
-
-class _AddCardSheet extends StatefulWidget {
-  const _AddCardSheet();
-  @override
-  State<_AddCardSheet> createState() => _AddCardSheetState();
-}
-
-class _AddCardSheetState extends State<_AddCardSheet> {
-  final holder = TextEditingController();
-  final number = TextEditingController();
-  final expiry = TextEditingController();
-  final cvv = TextEditingController();
-  String? error;
-
-  @override
-  void dispose() {
-    holder.dispose();
-    number.dispose();
-    expiry.dispose();
-    cvv.dispose();
-    super.dispose();
-  }
-
-  String brandFor(String digits) => digits.startsWith('4')
-      ? 'Visa'
-      : (digits.startsWith('5') || digits.startsWith('2'))
-          ? 'Mastercard'
-          : 'مدى';
-
-  void save() {
-    final digits = number.text.replaceAll(RegExp(r'\D'), '');
-    final exp = RegExp(r'^(0[1-9]|1[0-2])/(\d{2})$').firstMatch(expiry.text);
-    if (holder.text.trim().isEmpty) {
-      return setState(() => error = 'يرجى إدخال اسم حامل البطاقة');
-    }
-    if (digits.length != 16) {
-      return setState(() => error = 'رقم البطاقة يجب أن يتكون من ١٦ رقماً');
-    }
-    if (exp == null) {
-      return setState(() => error = 'تاريخ الانتهاء غير صحيح (MM/YY)');
-    }
-    if (cvv.text.length < 3) {
-      return setState(() => error = 'رمز الأمان غير صحيح');
-    }
-    final messenger = ScaffoldMessenger.of(context);
-    context.read<AppProvider>().addCard(SavedCard(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        brand: brandFor(digits),
-        last4: digits.substring(12),
-        holder: holder.text.trim()));
-    Navigator.pop(context);
-    messenger.showSnackBar(const SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.deerBlood500,
-        content: Text('تمت إضافة البطاقة بنجاح')));
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(children: [
-            Row(children: [
-              const Expanded(
-                  child: Text('إضافة بطاقة جديدة',
-                      textAlign: TextAlign.center,
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-              IconButton(
-                  tooltip: 'إغلاق',
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, size: 20)),
-            ]),
-            const SizedBox(height: 8),
-            TextField(
-                controller: holder,
-                decoration: designInput('اسم حامل البطاقة',
-                    icon: Icons.person_outline)),
-            const SizedBox(height: 10),
-            TextField(
-                controller: number,
-                keyboardType: TextInputType.number,
-                textDirection: TextDirection.ltr,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(16)
-                ],
-                decoration:
-                    designInput('رقم البطاقة', icon: Icons.credit_card)),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(
-                  child: TextField(
-                      controller: expiry,
-                      keyboardType: TextInputType.number,
-                      textDirection: TextDirection.ltr,
-                      inputFormatters: [_ExpiryFormatter()],
-                      decoration: designInput('MM/YY'))),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: TextField(
-                      controller: cvv,
-                      keyboardType: TextInputType.number,
-                      obscureText: true,
-                      textDirection: TextDirection.ltr,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(4)
-                      ],
-                      decoration: designInput('CVV'))),
-            ]),
-            if (error != null)
-              Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(error!,
-                      style: const TextStyle(
-                          fontSize: 12, color: AppColors.error))),
-            const SizedBox(height: 16),
-            PrimaryButton(label: 'حفظ البطاقة', height: 52, onPressed: save),
-          ])));
-}
-
-class _ExpiryFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue, TextEditingValue newValue) {
-    var digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.length > 4) digits = digits.substring(0, 4);
-    final text = digits.length > 2
-        ? '${digits.substring(0, 2)}/${digits.substring(2)}'
-        : digits;
-    return TextEditingValue(
-        text: text, selection: TextSelection.collapsed(offset: text.length));
-  }
+                    child: Column(children: [
+                      for (int i = 0; i < faqs.length; i++) ...[
+                        InkWell(
+                            onTap: () =>
+                                setState(() => open = open == i ? null : i),
+                            child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(children: [
+                                        Expanded(
+                                            child: AppText(faqs[i].$1,
+                                                style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight:
+                                                        FontWeight.w700))),
+                                        Icon(
+                                            open == i
+                                                ? Icons.keyboard_arrow_up
+                                                : Icons.keyboard_arrow_down,
+                                            size: 20,
+                                            color: AppColors.textMuted),
+                                      ]),
+                                      if (open == i)
+                                        Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 8),
+                                            child: AppText(faqs[i].$2,
+                                                style: const TextStyle(
+                                                    fontSize: 12,
+                                                    height: 1.7,
+                                                    color:
+                                                        AppColors.textMuted))),
+                                    ]))),
+                        if (i < faqs.length - 1) const Divider(height: 1),
+                      ]
+                    ])),
+                const Padding(
+                    padding: EdgeInsets.only(top: 22, bottom: 10),
+                    child: AppText('أرسل لنا رسالة',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w800))),
+                TextField(
+                    controller: message,
+                    minLines: 4,
+                    maxLines: 6,
+                    decoration: designInput('اكتب استفسارك أو ملاحظتك هنا')),
+                const SizedBox(height: 14),
+                PrimaryButton(
+                    label: 'إرسال',
+                    height: 52,
+                    onPressed: sending ? null : send),
+              ]))));
 }
 
 // ---------------------------------------------------------------------------
@@ -504,87 +299,108 @@ class _RateOrderScreenState extends State<RateOrderScreen> {
         _ => 'اضغط على النجوم لتقييم طلبك'
       };
 
-  void submit() {
+  bool submittingReview = false;
+
+  Future<void> submit() async {
+    if (submittingReview) return;
     final order = widget.order;
-    if (order != null) context.read<AppProvider>().rateOrder(order, stars);
+    if (order != null) {
+      setState(() => submittingReview = true);
+      try {
+        await context
+            .read<AppProvider>()
+            .submitOrderRating(order, stars, comment.text.trim());
+      } catch (_) {
+        if (mounted) showSnack(context, 'تعذّر حفظ التقييم.');
+        return;
+      } finally {
+        if (mounted) setState(() => submittingReview = false);
+      }
+    }
+    if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     messenger.showSnackBar(const SnackBar(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.deerBlood500,
-        content: Text('شكراً لتقييمك! رأيك يهمنا')));
+        content: AppText('شكراً لتقييمك! رأيك يهمنا')));
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      body: SafeArea(
-          child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-              children: [
-        ScreenHeading(
-            title: 'تقييم الطلب', onBack: () => Navigator.pop(context)),
-        const SizedBox(height: 10),
-        const Center(
-            child: CircleAvatar(
-                radius: 36,
-                backgroundColor: AppColors.deerBlood50,
-                child: Text('🥩', style: TextStyle(fontSize: 34)))),
-        const SizedBox(height: 14),
-        Text(
-            widget.order == null
-                ? 'كيف كانت تجربتك؟'
-                : 'كيف كان طلب #${ArabicNumbers.convert(widget.order!.number)}؟',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 14),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          for (int i = 1; i <= 5; i++)
-            IconButton(
-                tooltip: '${ArabicNumbers.convert(i)} نجوم',
-                onPressed: () => setState(() => stars = i),
-                iconSize: 38,
-                icon: Icon(i <= stars ? Icons.star : Icons.star_border,
-                    color: AppColors.gold)),
-        ]),
-        Text(label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-        const SizedBox(height: 20),
-        const Text('ما الذي أعجبك؟',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final t in options)
-            ChoiceChip(
-                label: Text(t, style: const TextStyle(fontSize: 12)),
-                selected: tags.contains(t),
-                showCheckmark: false,
-                selectedColor: AppColors.deerBlood50,
-                backgroundColor: Colors.white,
-                side: BorderSide(
-                    color: tags.contains(t)
-                        ? AppColors.deerBlood500
-                        : AppColors.borderSubtle),
-                labelStyle: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: tags.contains(t)
-                        ? AppColors.deerBlood500
-                        : AppColors.textPrimary),
-                onSelected: (v) =>
-                    setState(() => v ? tags.add(t) : tags.remove(t))),
-        ]),
-        const SizedBox(height: 18),
-        TextField(
-            controller: comment,
-            minLines: 3,
-            maxLines: 5,
-            decoration: designInput('أضف تعليقاً (اختياري)')),
-        const SizedBox(height: 20),
-        PrimaryButton(
-            label: 'إرسال التقييم',
-            height: 52,
-            onPressed: stars == 0 ? null : submit),
-      ])));
+      body: ContentWidth(
+          maxWidth: 720,
+          child: SafeArea(
+              child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                  children: [
+                ScreenHeading(
+                    title: 'تقييم الطلب', onBack: () => Navigator.pop(context)),
+                const SizedBox(height: 10),
+                const Center(
+                    child: CircleAvatar(
+                        radius: 36,
+                        backgroundColor: AppColors.deerBlood50,
+                        child: Text('🥩', style: TextStyle(fontSize: 34)))),
+                const SizedBox(height: 14),
+                Text(
+                    widget.order == null
+                        ? 'كيف كانت تجربتك؟'
+                        : 'كيف كان طلب #${ArabicNumbers.convert(widget.order!.number)}؟',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 14),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  for (int i = 1; i <= 5; i++)
+                    IconButton(
+                        tooltip: '${ArabicNumbers.convert(i)} نجوم',
+                        onPressed: () => setState(() => stars = i),
+                        iconSize: 38,
+                        icon: Icon(i <= stars ? Icons.star : Icons.star_border,
+                            color: AppColors.gold)),
+                ]),
+                AppText(label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textMuted)),
+                const SizedBox(height: 20),
+                const AppText('ما الذي أعجبك؟',
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final t in options)
+                    ChoiceChip(
+                        label: Text(t, style: const TextStyle(fontSize: 12)),
+                        selected: tags.contains(t),
+                        showCheckmark: false,
+                        selectedColor: AppColors.deerBlood50,
+                        backgroundColor: Colors.white,
+                        side: BorderSide(
+                            color: tags.contains(t)
+                                ? AppColors.deerBlood500
+                                : AppColors.borderSubtle),
+                        labelStyle: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: tags.contains(t)
+                                ? AppColors.deerBlood500
+                                : AppColors.textPrimary),
+                        onSelected: (v) =>
+                            setState(() => v ? tags.add(t) : tags.remove(t))),
+                ]),
+                const SizedBox(height: 18),
+                TextField(
+                    controller: comment,
+                    minLines: 3,
+                    maxLines: 5,
+                    decoration: designInput('أضف تعليقاً (اختياري)')),
+                const SizedBox(height: 20),
+                PrimaryButton(
+                    label: 'إرسال التقييم',
+                    height: 52,
+                    onPressed: stars == 0 || submittingReview ? null : submit),
+              ]))));
 }
 
 // ---------------------------------------------------------------------------
@@ -607,6 +423,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   ];
   late String type;
   late final TextEditingController details;
+  late final TextEditingController city;
   bool makeDefault = false;
   String? error;
 
@@ -614,44 +431,106 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   void initState() {
     super.initState();
     final e = widget.existing;
+    // Server addresses have UUID ids, so match the saved label instead.
     type = e == null
         ? 'home'
-        : types.any((t) => t.$1 == e.id)
-            ? e.id
-            : 'other';
+        : types
+            .firstWhere((t) => t.$1 == e.id || e.label.startsWith(t.$2),
+                orElse: () => types.last)
+            .$1;
     details = TextEditingController(text: e?.address ?? '');
+    latitude = e?.latitude;
+    longitude = e?.longitude;
+    city = TextEditingController(
+        text: e?.city ?? context.read<AppProvider>().customerCity);
   }
 
   @override
   void dispose() {
     details.dispose();
+    city.dispose();
     super.dispose();
   }
 
-  void save() {
+  bool saving = false;
+  bool locating = false;
+  double? latitude;
+  double? longitude;
+  bool locationNeedsSettings = false;
+
+  Future<void> useCurrentLocation() async {
+    if (locating) return;
+    setState(() {
+      locating = true;
+      error = null;
+      locationNeedsSettings = false;
+    });
+    try {
+      final position = await currentDeviceLocation();
+      if (!mounted) return;
+      setState(() {
+        latitude = position.latitude;
+        longitude = position.longitude;
+      });
+    } on DeviceLocationException catch (e) {
+      if (mounted) {
+        setState(() {
+          error = e.message;
+          locationNeedsSettings = e.openSettings;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => locating = false);
+    }
+  }
+
+  Future<void> save() async {
+    if (saving) return;
     if (details.text.trim().length < 5) {
       setState(() => error = 'يرجى كتابة تفاصيل العنوان (الحي والشارع)');
       return;
     }
+    setState(() {
+      saving = true;
+      error = null;
+    });
     final app = context.read<AppProvider>();
+    if (app.accountApi != null && city.text.trim().isEmpty) {
+      setState(() {
+        error = 'اختر مدينة التوصيل.';
+        saving = false;
+      });
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     final label = types.firstWhere((t) => t.$1 == type).$2;
     final e = widget.existing;
-    if (e != null) {
-      app.updateAddress(DeliveryAddress(
-          id: e.id,
+    try {
+      await app.saveDeliveryAddress(
+        DeliveryAddress(
+          id: e?.id ?? 'addr_${DateTime.now().microsecondsSinceEpoch}',
           label: label,
           address: details.text.trim(),
-          branch: e.branch));
-    } else {
-      app.addAddress(
-          DeliveryAddress(
-              id: 'addr_${DateTime.now().microsecondsSinceEpoch}',
-              label: label,
-              address: details.text.trim(),
-              branch: 'فرع وسط الرياض'),
-          makeDefault: makeDefault);
+          city: city.text.trim(),
+          recipientName: e?.recipientName,
+          phone: e?.phone,
+          latitude: latitude,
+          longitude: longitude,
+        ),
+        editing: e != null,
+        makeDefault: makeDefault,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => error = app.authenticated
+            ? 'تعذّر حفظ العنوان.'
+            : 'سجّل دخولك لحفظ العنوان.');
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => saving = false);
     }
+    if (!mounted) return;
     Navigator.pop(context);
     messenger.showSnackBar(SnackBar(
         behavior: SnackBarBehavior.floating,
@@ -661,52 +540,109 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      body: SafeArea(
-          child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-              children: [
-        ScreenHeading(
-            title: widget.existing == null ? 'تفاصيل العنوان' : 'تعديل العنوان',
-            onBack: () => Navigator.pop(context)),
-        const Text('نوع العنوان',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 10),
-        for (final t in types)
-          ChoiceTile(
-              title: t.$2,
-              leading: Icon(t.$3, size: 20, color: AppColors.deerBlood500),
-              selected: type == t.$1,
-              onTap: () => setState(() => type = t.$1)),
-        const SizedBox(height: 12),
-        const Text('العنوان بالتفصيل',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 10),
-        TextField(
-            controller: details,
-            minLines: 2,
-            maxLines: 4,
-            onChanged: (_) {
-              if (error != null) setState(() => error = null);
-            },
-            decoration: designInput('الحي، الشارع، رقم المبنى',
-                icon: Icons.location_on_outlined)),
-        if (error != null)
-          Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(error!,
-                  style: const TextStyle(fontSize: 12, color: AppColors.error))),
-        if (widget.existing == null)
-          SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              activeColor: AppColors.deerBlood500,
-              title: const Text('تعيين كعنوان افتراضي',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              value: makeDefault,
-              onChanged: (v) => setState(() => makeDefault = v)),
-        const SizedBox(height: 16),
-        PrimaryButton(
-            label: widget.existing == null ? 'حفظ العنوان' : 'حفظ التعديلات',
-            height: 52,
-            onPressed: save),
-      ])));
+          body: SafeArea(
+              child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                  children: [
+            ScreenHeading(
+                title: widget.existing == null
+                    ? 'تفاصيل العنوان'
+                    : 'تعديل العنوان',
+                onBack: () => Navigator.pop(context)),
+            const AppText('نوع العنوان',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            for (final t in types)
+              ChoiceTile(
+                  title: t.$2,
+                  leading: Icon(t.$3, size: 20, color: AppColors.deerBlood500),
+                  selected: type == t.$1,
+                  onTap: () => setState(() => type = t.$1)),
+            const SizedBox(height: 12),
+            if (context.read<AppProvider>().accountApi != null) ...[
+              if (context.watch<AppProvider>().deliveryCities.isNotEmpty)
+                DropdownButtonFormField<String>(
+                  initialValue: context
+                          .read<AppProvider>()
+                          .deliveryCities
+                          .contains(city.text)
+                      ? city.text
+                      : null,
+                  decoration: designInput('المدينة'),
+                  items: [
+                    for (final name
+                        in context.read<AppProvider>().deliveryCities)
+                      DropdownMenuItem(value: name, child: Text(name)),
+                  ],
+                  onChanged: (value) => setState(() => city.text = value ?? ''),
+                )
+              else
+                TextField(controller: city, decoration: designInput('المدينة')),
+              const SizedBox(height: 12),
+            ],
+            const AppText('العنوان بالتفصيل',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            TextField(
+                controller: details,
+                minLines: 2,
+                maxLines: 4,
+                onChanged: (_) {
+                  if (error != null) setState(() => error = null);
+                },
+                decoration: designInput('الحي، الشارع، رقم المبنى',
+                    icon: Icons.location_on_outlined)),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+                onPressed: locating ? null : useCurrentLocation,
+                style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.deerBlood500,
+                    side: const BorderSide(color: AppColors.deerBlood500),
+                    minimumSize: const Size.fromHeight(46),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12))),
+                icon: locating
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(latitude == null
+                        ? Icons.my_location
+                        : Icons.check_circle_outline),
+                label: AppText(
+                    locating
+                        ? 'جارٍ تحديد موقعك…'
+                        : latitude == null
+                            ? 'استخدم موقعي الحالي'
+                            : 'تم تحديد موقعك على الخريطة',
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w700))),
+            if (error != null)
+              Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(error!,
+                      style: const TextStyle(
+                          fontSize: 12, color: AppColors.error))),
+            if (locationNeedsSettings)
+              const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                      onPressed: Geolocator.openAppSettings,
+                      child: AppText('فتح إعدادات التطبيق'))),
+            if (widget.existing == null)
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: AppColors.deerBlood500,
+                  title: const AppText('تعيين كعنوان افتراضي',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  value: makeDefault,
+                  onChanged: (v) => setState(() => makeDefault = v)),
+            const SizedBox(height: 16),
+            PrimaryButton(
+                label:
+                    widget.existing == null ? 'حفظ العنوان' : 'حفظ التعديلات',
+                height: 52,
+                onPressed: saving ? null : save),
+          ])));
 }

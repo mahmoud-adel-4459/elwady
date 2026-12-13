@@ -1,3 +1,4 @@
+import '../widgets/app_content_widgets.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -11,16 +12,17 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
+  static const _revealDuration = Duration(milliseconds: 750);
   bool logo = false;
   Timer? phaseTimer;
   Timer? finishTimer;
   @override
   void initState() {
     super.initState();
-    phaseTimer = Timer(const Duration(milliseconds: 1400), () {
+    phaseTimer = Timer(const Duration(milliseconds: 250), () {
       if (mounted) setState(() => logo = true);
     });
-    finishTimer = Timer(const Duration(milliseconds: 3800), finish);
+    finishTimer = Timer(const Duration(milliseconds: 1400), finish);
   }
 
   void finish() {
@@ -68,18 +70,18 @@ class _SplashScreenState extends State<SplashScreen> {
           Center(
               child: AnimatedSlide(
                   offset: logo ? const Offset(.256, -.142) : Offset.zero,
-                  duration: const Duration(milliseconds: 1400),
+                  duration: _revealDuration,
                   child: AnimatedScale(
                       scale: logo ? 2.5 : 1,
-                      duration: const Duration(milliseconds: 1400),
+                      duration: _revealDuration,
                       curve: Curves.easeOutCubic,
                       child: AnimatedRotation(
                           turns: logo ? -24 / 360 : 0,
-                          duration: const Duration(milliseconds: 1400),
+                          duration: _revealDuration,
                           child: AnimatedSlide(
                               offset:
                                   logo ? const Offset(-.04, .06) : Offset.zero,
-                              duration: const Duration(milliseconds: 1400),
+                              duration: _revealDuration,
                               child: SvgPicture.asset(
                                   'assets/images/splash_cleavers.svg',
                                   width: 390,
@@ -87,10 +89,10 @@ class _SplashScreenState extends State<SplashScreen> {
           Center(
               child: AnimatedOpacity(
                   opacity: logo ? 1 : 0,
-                  duration: const Duration(milliseconds: 900),
+                  duration: _revealDuration,
                   child: AnimatedScale(
                       scale: logo ? 1 : .85,
-                      duration: const Duration(milliseconds: 1000),
+                      duration: _revealDuration,
                       curve: Curves.easeOutCubic,
                       child: Container(
                         width: 270,
@@ -108,7 +110,7 @@ class _SplashScreenState extends State<SplashScreen> {
                                   offset: Offset(0, 24),
                                   blurRadius: 60)
                             ]),
-                        child: Image.asset(
+                        child: const AppLogo(
                             'assets/images/logo_alwadi_transparent_white.png',
                             fit: BoxFit.contain),
                       )))),
@@ -116,7 +118,7 @@ class _SplashScreenState extends State<SplashScreen> {
               left: 0,
               right: 0,
               bottom: 44 + MediaQuery.paddingOf(context).bottom,
-              child: const Text('لحوم طازجة · ذبح يومي · جودة مضمونة',
+              child: const AppText('لحوم طازجة · ذبح يومي · جودة مضمونة',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       fontSize: 13,

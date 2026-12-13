@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>ar</string>
 	<key>CFBundleDisplayName</key>
-	<string>الوادي للذبائح</string>
+	<string>AL WADI</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>الوادي للذبائح</string>
+	<string>AL WADI</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -26,9 +26,11 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>نستخدم صورك لاختيار صورة حسابك.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>نستخدم الكاميرا لالتقاط صورة حسابك.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>نستخدم موقعك لتحديد عنوان التوصيل وتقديم خدمة أسرع.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>نستخدم موقعك لتحديد عنوان التوصيل وتقديم خدمة أسرع.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
@@ -69,6 +71,10 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
 	</array>
 </dict>
 </plist>

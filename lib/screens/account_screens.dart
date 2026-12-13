@@ -1,11 +1,16 @@
+import '../widgets/app_content_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/colors.dart';
+import '../data/account_api.dart';
 import '../providers/app_provider.dart';
+import '../providers/loyalty_provider.dart';
 import '../models/delivery_address.dart';
+import '../widgets/customer_avatar.dart';
 import '../widgets/design_widgets.dart';
 import '../widgets/store_widgets.dart';
 import 'flow_screens.dart';
+import '../core/utils/responsive.dart';
 
 Future<void> selectDeliveryAddress(
     BuildContext context, DeliveryAddress address) async {
@@ -28,11 +33,11 @@ Future<void> selectDeliveryAddress(
                         child: Icon(Icons.warning_amber,
                             color: Color(0xFFF59A23), size: 22)),
                     const SizedBox(height: 12),
-                    const Text('تأكيد تغيير العنوان',
+                    const AppText('تأكيد تغيير العنوان',
                         style: TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 8),
-                    const Text(
+                    const AppText(
                         'في حالة تغيير العنوان سيؤثر ذلك على بعض منتجاتك في السلة، حسب المتوفر في منطقتك الجديدة.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -60,7 +65,14 @@ Future<void> selectDeliveryAddress(
             ));
     if (confirmed != true) return;
   }
-  app.selectAddress(address);
+  if (!context.mounted) return;
+  try {
+    await app.chooseDeliveryAddress(address);
+  } catch (_) {
+    if (context.mounted) {
+      showSnack(context, 'عنوان التوصيل غير متاح للسلة الحالية.');
+    }
+  }
 }
 
 Future<void> showAddresses(BuildContext context) => showModalBottomSheet<void>(
@@ -85,7 +97,7 @@ class AddressesSheet extends StatelessWidget {
             child: Column(children: [
               Row(children: [
                 const Expanded(
-                    child: Text('العناوين',
+                    child: AppText('العناوين',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w800))),
@@ -120,7 +132,7 @@ class AddressesSheet extends StatelessWidget {
                                             fontSize: 12,
                                             color: AppColors.textMuted))),
                                 if (address.id == app.currentAddress.id)
-                                  const Text('العنوان الأساسي',
+                                  const AppText('العنوان الأساسي',
                                       style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w700,
@@ -131,7 +143,7 @@ class AddressesSheet extends StatelessWidget {
                                   style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w800)),
-                              const Text('الرياض، المملكة العربية السعودية',
+                              const AppText('الرياض، المملكة العربية السعودية',
                                   style: TextStyle(
                                       fontSize: 11,
                                       color: AppColors.textMuted)),
@@ -171,7 +183,8 @@ class AddressesSheet extends StatelessWidget {
                                     icon: Icons.delete_outline,
                                     label: 'حذف',
                                     onTap: () async {
-                                      if (app.addresses.length <= 1) {
+                                      if (app.accountApi == null &&
+                                          app.addresses.length <= 1) {
                                         showSnack(context,
                                             'لا يمكن حذف العنوان الوحيد المحفوظ');
                                         return;
@@ -183,7 +196,17 @@ class AddressesSheet extends StatelessWidget {
                                           confirmLabel: 'حذف',
                                           destructive: true,
                                           icon: Icons.delete_outline);
-                                      if (ok) app.removeAddress(address.id);
+                                      if (ok && context.mounted) {
+                                        try {
+                                          await app.deleteDeliveryAddress(
+                                              address.id);
+                                        } catch (_) {
+                                          if (context.mounted) {
+                                            showSnack(
+                                                context, 'تعذّر حذف العنوان.');
+                                          }
+                                        }
+                                      }
                                     }),
                               ]),
                             ]))),
@@ -235,7 +258,7 @@ class LocationPickerScreen extends StatelessWidget {
                                     size: 14, color: AppColors.deerBlood700),
                                 SizedBox(width: 6),
                                 Expanded(
-                                    child: Text(
+                                    child: AppText(
                                         'موقعك الحالي: حي الياسمين، الرياض',
                                         style: TextStyle(fontSize: 12)))
                               ])),
@@ -268,12 +291,82 @@ class LocationPickerScreen extends StatelessWidget {
 
 class PersonalInfoScreen extends StatelessWidget {
   const PersonalInfoScreen({super.key});
+
+  Future<void> _editField(BuildContext context, String label, String value,
+      Future<void> Function(String) save,
+      {required bool isEmail}) async {
+    var draft = value;
+    var saving = false;
+    String? error;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          Future<void> submit() async {
+            if (saving) return;
+            if (!isEmail && draft.trim().isEmpty) {
+              setDialogState(() => error = 'اكتب الاسم الكامل.');
+              return;
+            }
+            setDialogState(() {
+              saving = true;
+              error = null;
+            });
+            try {
+              await save(draft.trim());
+              if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+            } catch (failure) {
+              if (!dialogContext.mounted) return;
+              setDialogState(() {
+                saving = false;
+                error = switch (failure) {
+                  AccountApiException(status: 401) => 'سجّل الدخول مرة أخرى.',
+                  AccountApiException(status: 422) when isEmail =>
+                    'البريد غير صالح أو مستخدم في حساب آخر.',
+                  AccountApiException(status: 422) =>
+                    'راجع الاسم وحاول مرة أخرى.',
+                  _ => 'تعذّر الحفظ. حاول مرة أخرى.',
+                };
+              });
+            }
+          }
+
+          return AlertDialog(
+            title: AppText(label),
+            content: TextFormField(
+              initialValue: value,
+              autofocus: true,
+              enabled: !saving,
+              keyboardType:
+                  isEmail ? TextInputType.emailAddress : TextInputType.name,
+              textDirection: isEmail ? TextDirection.ltr : TextDirection.rtl,
+              decoration: InputDecoration(errorText: error),
+              onChanged: (text) => draft = text,
+              onFieldSubmitted: (_) => submit(),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialogContext),
+                child: const AppText('إلغاء'),
+              ),
+              TextButton(
+                  onPressed: saving ? null : submit,
+                  child: const AppText('حفظ')),
+            ],
+          );
+        },
+      ),
+    );
+    if (saved == true && context.mounted) showSnack(context, 'تم حفظ التعديل.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
+    final canEdit = app.accountApi == null || app.authenticated;
     Widget field(String label, String value, IconData icon,
-            void Function(String) save,
-            {bool ltr = false}) =>
+            Future<void> Function(String)? save,
+            {bool ltr = false, bool isEmail = false}) =>
         ListTile(
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -281,7 +374,7 @@ class PersonalInfoScreen extends StatelessWidget {
               radius: 17,
               backgroundColor: const Color(0xFFF6EEEE),
               child: Icon(icon, size: 16, color: AppColors.deerBlood500)),
-          title: Text(label,
+          title: AppText(label,
               style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
           subtitle: Text(value,
               textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
@@ -291,93 +384,147 @@ class PersonalInfoScreen extends StatelessWidget {
           trailing: IconButton(
               tooltip: 'تعديل $label',
               icon: const Icon(Icons.edit_outlined, size: 15),
-              onPressed: () async {
-                final controller = TextEditingController(text: value);
-                final updated = await showDialog<String>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                            title: Text(label),
-                            content: TextField(
-                                controller: controller,
-                                autofocus: true,
-                                textDirection: ltr
-                                    ? TextDirection.ltr
-                                    : TextDirection.rtl),
-                            actions: [
-                              TextButton(
-                                  onPressed: () => Navigator.pop(ctx),
-                                  child: const Text('إلغاء')),
-                              TextButton(
-                                  onPressed: () =>
-                                      Navigator.pop(ctx, controller.text),
-                                  child: const Text('حفظ'))
-                            ]));
-                if (updated != null) save(updated);
-                // The route transition must finish before disposing its field controller.
-                await Future<void>.delayed(const Duration(milliseconds: 300));
-                controller.dispose();
-              }),
+              onPressed: !canEdit || save == null
+                  ? null
+                  : () => _editField(context, label, value, save,
+                      isEmail: isEmail)),
         );
     return Scaffold(
         body: SafeArea(
-            child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-                children: [
-          ScreenHeading(
-              title: 'المعلومات الشخصية', onBack: () => Navigator.pop(context)),
-          const Center(
-              child: CircleAvatar(
-                  radius: 42,
-                  backgroundColor: AppColors.deerBlood50,
-                  child: Text('🧑‍🍳', style: TextStyle(fontSize: 44)))),
-          const SizedBox(height: 8),
-          Text(app.customerName,
-              textAlign: TextAlign.center,
-              style:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 18),
-          DesignPanel(
-              padding: EdgeInsets.zero,
-              radius: 16,
-              child: Column(children: [
-                field('الاسم الكامل', app.customerName, Icons.person_outline,
-                    (v) => app.updateProfile(name: v)),
-                const Divider(height: 1),
-                field('البريد الإلكتروني', app.customerEmail,
-                    Icons.mail_outline, (v) => app.updateProfile(email: v),
-                    ltr: true),
-                const Divider(height: 1),
-                field('رقم الهاتف', app.customerPhone, Icons.phone_outlined,
-                    (v) => app.updateProfile(phone: v),
-                    ltr: true),
-              ])),
-          const SizedBox(height: 14),
-          DesignPanel(
-              padding: EdgeInsets.zero,
-              radius: 16,
-              child: ListTile(
-                  onTap: () async {
-                    final ok = await confirmDialog(context,
-                        title: 'حذف الحساب',
-                        message:
-                            'سيتم حذف حسابك وبياناتك وطلباتك نهائياً ولا يمكن التراجع عن ذلك.',
-                        confirmLabel: 'حذف نهائي',
-                        destructive: true,
-                        icon: Icons.person_remove_outlined);
-                    if (!ok || !context.mounted) return;
-                    Navigator.of(context).popUntil((r) => r.isFirst);
-                    await app.deleteAccount();
-                  },
-                  leading: const Icon(Icons.person_remove_outlined,
-                      color: AppColors.deerBlood500),
-                  title: const Text('حذف الحساب',
-                      style:
-                          TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                  subtitle: const Text('حذف نهائي للحساب',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                  trailing: const Icon(Icons.chevron_left, size: 16))),
-        ])));
+            child: ContentWidth(
+                maxWidth: 720,
+                child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                    children: [
+                      ScreenHeading(
+                          title: 'المعلومات الشخصية',
+                          onBack: () => Navigator.pop(context)),
+                      Center(
+                          child: Tooltip(
+                              message: 'تغيير صورة الحساب',
+                              child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: app.authenticated
+                                      ? () => editCustomerAvatar(context)
+                                      : null,
+                                  child:
+                                      Stack(clipBehavior: Clip.none, children: [
+                                    const CustomerAvatar(
+                                        radius: 42,
+                                        backgroundColor: AppColors.deerBlood50,
+                                        fallback: Text('🧑‍🍳',
+                                            style: TextStyle(fontSize: 44))),
+                                    if (app.authenticated)
+                                      const PositionedDirectional(
+                                          bottom: 0,
+                                          end: 0,
+                                          child: CircleAvatar(
+                                              radius: 14,
+                                              backgroundColor:
+                                                  AppColors.deerBlood500,
+                                              child: Icon(
+                                                  Icons.photo_camera_outlined,
+                                                  size: 15,
+                                                  color: Colors.white))),
+                                  ])))),
+                      const SizedBox(height: 8),
+                      Text(app.customerName,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 18),
+                      if (!canEdit)
+                        const Center(
+                            child: AppText('سجّل الدخول لتعديل بيانات حسابك.')),
+                      DesignPanel(
+                          padding: EdgeInsets.zero,
+                          radius: 16,
+                          child: Material(
+                              type: MaterialType.transparency,
+                              child: Column(children: [
+                                field(
+                                    'الاسم الكامل',
+                                    app.customerName,
+                                    Icons.person_outline,
+                                    (v) => app.saveAccountProfile(name: v)),
+                                const Divider(height: 1),
+                                field(
+                                    'البريد الإلكتروني',
+                                    app.customerEmail,
+                                    Icons.mail_outline,
+                                    (v) => app.saveAccountProfile(email: v),
+                                    isEmail: true,
+                                    ltr: true),
+                                const Divider(height: 1),
+                                field(
+                                    'رقم الهاتف',
+                                    app.customerPhone,
+                                    Icons.phone_outlined,
+                                    app.accountApi == null
+                                        ? (v) async =>
+                                            app.updateProfile(phone: v)
+                                        : null,
+                                    ltr: true),
+                              ]))),
+                      const SizedBox(height: 14),
+                      DesignPanel(
+                          padding: EdgeInsets.zero,
+                          radius: 16,
+                          child: Material(
+                              type: MaterialType.transparency,
+                              child: ListTile(
+                                  onTap: () async {
+                                    final ok = await confirmDialog(context,
+                                        title: 'حذف الحساب',
+                                        message: app.accountApi == null
+                                            ? 'سيتم حذف حسابك وبياناتك وطلباتك نهائياً ولا يمكن التراجع عن ذلك.'
+                                            : 'سيتم حذف بياناتك الشخصية وعناوينك ونقاطك نهائياً. تبقى الفواتير محفوظة بدون بياناتك كما يتطلب النظام.',
+                                        confirmLabel: 'حذف نهائي',
+                                        destructive: true,
+                                        icon: Icons.person_remove_outlined);
+                                    if (!ok || !context.mounted) return;
+                                    final loyalty =
+                                        context.read<LoyaltyProvider>();
+                                    final navigator = Navigator.of(context);
+                                    try {
+                                      await app.deleteAccount();
+                                    } on AccountApiException catch (error) {
+                                      if (!context.mounted) return;
+                                      showSnack(
+                                          context,
+                                          error.status == 409 &&
+                                                  error.message != null
+                                              ? error.message!
+                                              : 'تعذّر حذف الحساب. حاول مرة أخرى.');
+                                      return;
+                                    } on StateError {
+                                      if (!context.mounted) return;
+                                      showSnack(context,
+                                          'انتظر حتى ينتهي تحديث السلة ثم حاول مرة أخرى.');
+                                      return;
+                                    } on Exception {
+                                      if (!context.mounted) return;
+                                      showSnack(context,
+                                          'تعذّر حذف الحساب. تحقق من الاتصال وحاول مرة أخرى.');
+                                      return;
+                                    }
+                                    navigator.popUntil((r) => r.isFirst);
+                                    await loyalty.clear();
+                                  },
+                                  leading: const Icon(
+                                      Icons.person_remove_outlined,
+                                      color: AppColors.deerBlood500),
+                                  title: const AppText('حذف الحساب',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textMuted)),
+                                  subtitle: const AppText('حذف نهائي للحساب',
+                                      style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w800)),
+                                  trailing: const Icon(Icons.chevron_left,
+                                      size: 16)))),
+                    ]))));
   }
 }
 
@@ -390,19 +537,22 @@ class FavoritesScreen extends StatelessWidget {
         app.products.where((p) => app.wishlist.contains(p.id)).toList();
     return Scaffold(
         body: SafeArea(
-            child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-                child: Column(children: [
-                  ScreenHeading(
-                      title: 'المفضلة', onBack: () => Navigator.pop(context)),
-                  Align(
-                      alignment: Alignment.centerRight,
-                      child: Text('${products.length} منتجات متاحة',
-                          style: const TextStyle(
-                              fontSize: 12, color: AppColors.textMuted))),
-                  const SizedBox(height: 10),
-                  StoreProductGrid(products: products, showHeart: true),
-                ]))));
+            child: ContentWidth(
+                maxWidth: 1100,
+                child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                    child: Column(children: [
+                      ScreenHeading(
+                          title: 'المفضلة',
+                          onBack: () => Navigator.pop(context)),
+                      Align(
+                          alignment: Alignment.centerRight,
+                          child: Text('${products.length} منتجات متاحة',
+                              style: const TextStyle(
+                                  fontSize: 12, color: AppColors.textMuted))),
+                      const SizedBox(height: 10),
+                      StoreProductGrid(products: products),
+                    ])))));
   }
 }
 
@@ -420,7 +570,7 @@ class _AddressAction extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 14, color: AppColors.deerBlood500),
             const SizedBox(width: 4),
-            Text(label,
+            AppText(label,
                 style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,

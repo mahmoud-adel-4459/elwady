@@ -1,3 +1,4 @@
+import '../widgets/app_content_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/colors.dart';
@@ -31,13 +32,23 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   bool agree = true;
   String? error;
   @override
+  void initState() {
+    super.initState();
+    final app = context.read<AppProvider>();
+    if (app.accountApi != null) city = app.deliveryCities.firstOrNull ?? '';
+  }
+
+  @override
   void dispose() {
     name.dispose();
     email.dispose();
     super.dispose();
   }
 
-  void submit() {
+  bool saving = false;
+
+  Future<void> submit() async {
+    if (saving) return;
     if (name.text.trim().length < 3) {
       setState(() => error = 'يرجى إدخال الاسم الكامل (3 أحرف على الأقل)');
       return;
@@ -46,11 +57,34 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       setState(() => error = 'يرجى الموافقة على الشروط والأحكام للمتابعة');
       return;
     }
-    context.read<AppProvider>().completeProfileSetup(
-        name: name.text.trim(), email: email.text.trim(), city: city);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      await context.read<AppProvider>().saveNewAccount(
+          name: name.text.trim(), email: email.text.trim(), city: city);
+    } catch (_) {
+      if (mounted) {
+        setState(
+            () => error = 'تعذّر حفظ البيانات. راجع البيانات وحاول مجددًا.');
+      } else {
+        messenger.showSnackBar(const SnackBar(
+            content: AppText('تعذّر التحقق من الرمز. أعد المحاولة.')));
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
   }
 
   Future<void> chooseCity() async {
+    final app = context.read<AppProvider>();
+    final cities = app.accountApi == null ? kSaudiCities : app.deliveryCities;
+    if (cities.isEmpty) {
+      setState(() => error = 'لا توجد مدن توصيل متاحة حاليًا.');
+      return;
+    }
     final chosen = await showModalBottomSheet<String>(
         context: context,
         isScrollControlled: true,
@@ -64,7 +98,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 child: Column(children: [
                   Row(children: [
                     const Expanded(
-                        child: Text('اختر المدينة',
+                        child: AppText('اختر المدينة',
                             style: TextStyle(
                                 fontSize: 18, fontWeight: FontWeight.w800))),
                     IconButton(
@@ -74,7 +108,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   ]),
                   Expanded(
                       child: ListView(
-                          children: kSaudiCities
+                          children: cities
                               .map((c) => ChoiceTile(
                                   title: c,
                                   selected: city == c,
@@ -94,22 +128,21 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   @override
   Widget build(BuildContext context) => AuthShell(
         header: TextButton(
-            onPressed: () =>
-                context.read<AppProvider>().setFlow(AppFlow.locationPermission),
+            onPressed: () => context.read<AppProvider>().continueAfterSignIn(),
             style: TextButton.styleFrom(
                 backgroundColor: AppColors.surfaceMuted,
                 foregroundColor: const Color(0xFF66615E),
                 shape: const StadiumBorder()),
-            child: const Text('تخطي الآن')),
+            child: const AppText('تخطي الآن')),
         child: Column(children: [
-          Padding(
-              padding: const EdgeInsets.fromLTRB(0, 8, 0, 20),
-              child: Image.asset('assets/images/logo_alwadi_burgundy.png',
+          const Padding(
+              padding: EdgeInsets.fromLTRB(0, 8, 0, 20),
+              child: AppLogo('assets/images/logo_alwadi_burgundy.png',
                   width: 145)),
-          const Text('استكمال البيانات',
+          const AppText('استكمال البيانات',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          const Text(
+          const AppText(
               'مرحباً بك في الوادي للذبائح! نرجو إدخال بياناتك الأساسية لتجهيز وتوصيل طلباتك بأعلى جودة',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -138,7 +171,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         size: 18, color: AppColors.deerBlood500),
                     const SizedBox(width: 8),
                     Expanded(
-                        child: Text(city,
+                        child: Text(city.isEmpty ? 'اختر المدينة' : city,
                             style: const TextStyle(
                                 fontSize: 14, fontWeight: FontWeight.w700))),
                     const Icon(Icons.expand_more, size: 16)
@@ -165,7 +198,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         borderRadius: BorderRadius.circular(6)))),
             const SizedBox(width: 10),
             const Expanded(
-                child: Text(
+                child: AppText(
                     'أوافق على الشروط والأحكام و سياسة الخصوصية لمنصة الوادي للذبائح.',
                     style: TextStyle(
                         fontSize: 12, height: 1.5, color: AppColors.textMuted)))
@@ -177,7 +210,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     style:
                         const TextStyle(fontSize: 12, color: AppColors.error))),
           const SizedBox(height: 28),
-          PrimaryButton(label: 'حفظ ومتابعة', onPressed: submit),
+          PrimaryButton(
+              label: 'حفظ ومتابعة', onPressed: saving ? null : submit),
         ]),
       );
 }

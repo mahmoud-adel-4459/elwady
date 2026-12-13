@@ -1,7 +1,7 @@
 name: alwady_app
 description: "الوادي للذبائح - Al-Wady Butchery & Fresh Meats"
 publish_to: "none"
-version: 1.0.0+1
+version: 1.0.0+3
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -13,8 +13,16 @@ dependencies:
     sdk: flutter
   provider: ^6.1.1
   flutter_svg: ^2.0.9
-  intl: ^0.20.3
+  intl: ">=0.19.0 <0.21.0"
   shared_preferences: ^2.2.2
+  url_launcher: ^6.3.0
+  webview_flutter: ^4.10.0
+  geolocator: ^14.1.2
+  flutter_secure_storage: ^11.2.0
+  image_picker: ^1.2.4
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
+  flutter_local_notifications: 22.3.3
 
 dev_dependencies:
   flutter_test:
@@ -22,12 +30,15 @@ dev_dependencies:
   flutter_lints: ^3.0.0
   flutter_launcher_icons: 0.14.3
   image: 4.12.0
+  integration_test:
+    sdk: flutter
 
 flutter:
   uses-material-design: true
 
   assets:
     - assets/images/
+    - assets/fonts/SaudiRiyal-OFL.txt
   fonts:
     - family: Cairo
       fonts:
@@ -41,6 +52,12 @@ flutter:
           weight: 700
         - asset: assets/fonts/Cairo-800.ttf
           weight: 800
+    - family: SaudiRiyal
+      fonts:
+        - asset: assets/fonts/SaudiRiyal-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/SaudiRiyal-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true
@@ -48,8 +65,8 @@ flutter_launcher_icons:
   image_path: assets/images/launcher_icon.png
   remove_alpha_ios: true
   background_color: '#FFFFFF'
-  adaptive_icon_background: '#741018'
-  adaptive_icon_foreground: assets/images/logo_alwadi_transparent_white.png
-  adaptive_icon_foreground_inset: 20
-  adaptive_icon_monochrome: assets/images/logo_alwadi_transparent_white.png
+  adaptive_icon_background: '#B5131B'
+  adaptive_icon_foreground: assets/images/launcher_foreground.png
+  adaptive_icon_foreground_inset: 16
+  adaptive_icon_monochrome: assets/images/launcher_foreground.png
   min_sdk_android: 21

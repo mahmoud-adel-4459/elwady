@@ -1,38 +1,163 @@
+import '../widgets/app_content_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/colors.dart';
 import '../core/utils/arabic_numbers.dart';
+import '../models/delivery_slot.dart';
 import '../models/order_summary.dart';
 import '../providers/app_provider.dart';
 import '../widgets/design_widgets.dart';
+import '../widgets/delivery_time_picker.dart';
 import '../widgets/store_widgets.dart';
 import 'account_screens.dart';
 import 'checkout_screen.dart';
-
-const kDeliverySlots = [
-  '٢:٠٠ م',
-  '٣:٠٠ م',
-  '٤:٠٠ م',
-  '٥:٠٠ م',
-  '٦:٠٠ م',
-  '٧:٠٠ م'
-];
+import 'flow_screens.dart' show showSnack;
+import 'product_details_screen.dart';
+import '../core/utils/responsive.dart';
 
 class CartScreen extends StatefulWidget {
-  const CartScreen({super.key});
+  const CartScreen({super.key, this.navigationClearance = 0});
+
+  final double navigationClearance;
   @override
   State<CartScreen> createState() => _CartScreenState();
 }
 
 class _CartScreenState extends State<CartScreen> {
-  String slot = kDeliverySlots[1];
-  DateTime date = DateUtils.dateOnly(DateTime.now());
+  DateTime? date;
+  DeliverySlot? slot;
+  Future<List<DeliverySlot>>? slots;
+  String? scheduleError;
+  String? deliveryMethodError;
+  final scheduleKey = GlobalKey();
+  final deliveryMethodKey = GlobalKey();
   final notes = TextEditingController();
   @override
   void dispose() {
     notes.dispose();
     super.dispose();
+  }
+
+  void chooseDate(DateTime day) {
+    final nextSlots = context.read<AppProvider>().deliverySlots(day);
+    setState(() {
+      date = day;
+      slot = null;
+      slots = nextSlots;
+      scheduleError = null;
+    });
+  }
+
+  DateTime get today => DateUtils.dateOnly(riyadhNow());
+
+  Future<void> openCalendar() async {
+    final firstDate = today;
+    final selected = date;
+    final day = await showDatePicker(
+      context: context,
+      initialDate: selected != null && !selected.isBefore(firstDate)
+          ? selected
+          : firstDate,
+      firstDate: firstDate,
+      lastDate: DateTime(firstDate.year + 2, firstDate.month, firstDate.day),
+    );
+    if (mounted && day != null) chooseDate(day);
+  }
+
+  Future<void> proceed(AppProvider app) async {
+    if (app.deliveryMethods.isNotEmpty && app.deliveryMethod == null) {
+      setState(() => deliveryMethodError = 'الرجاء اختيار نوع التوصيل');
+      await revealSection(deliveryMethodKey);
+      return;
+    }
+    final selectedDate = date;
+    final selectedSlot = slot;
+    if (selectedDate == null || selectedSlot == null) {
+      await showScheduleError(selectedDate == null
+          ? 'الرجاء اختيار يوم التوصيل'
+          : 'الرجاء اختيار وقت التوصيل');
+      return;
+    }
+    final scheduledAt = selectedSlot.scheduledAtUtc(selectedDate);
+    if (!scheduledAt.isAfter(DateTime.now())) {
+      chooseDate(selectedDate);
+      await showScheduleError('الموعد المختار لم يعد متاحًا، اختر موعدًا آخر.');
+      return;
+    }
+
+    final issue = await Navigator.push<CheckoutIssue>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CheckoutScreen(
+          notes: notes.text.trim(),
+          order: OrderSummary(
+            subtotal: app.cartSubtotal,
+            serverTotal: app.accountApi == null ? null : app.cartTotal,
+            currency: app.cartCurrency,
+            deliveryFee: app.deliveryFee,
+            deliveryMethod: app.deliveryMethod,
+            date: selectedDate,
+            slot: selectedSlot.label,
+            scheduledAt: scheduledAt,
+            address: app.currentAddress,
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (issue == CheckoutIssue.deliverySlot) {
+      chooseDate(selectedDate);
+      await showScheduleError('الموعد المختار لم يعد متاحًا، اختر موعدًا آخر.');
+    } else if (issue == CheckoutIssue.deliveryMethod) {
+      await refreshDeliveryMethods(app);
+    } else if (app.cartItems.isEmpty) {
+      setState(clearSchedule);
+    }
+  }
+
+  void clearSchedule() {
+    date = null;
+    slot = null;
+    slots = null;
+    scheduleError = null;
+    deliveryMethodError = null;
+  }
+
+  Future<void> showScheduleError(String message) async {
+    setState(() => scheduleError = message);
+    await revealSection(scheduleKey);
+  }
+
+  Future<void> revealSection(GlobalKey key) async {
+    FocusScope.of(context).unfocus();
+    final target = key.currentContext;
+    if (target != null) {
+      await Scrollable.ensureVisible(target,
+          alignment: 0.05, duration: const Duration(milliseconds: 250));
+    }
+  }
+
+  Future<void> selectMethod(AppProvider app, String id) async {
+    if (app.cartBusy) return;
+    try {
+      await app.selectDeliveryMethod(id);
+      if (mounted) setState(() => deliveryMethodError = null);
+    } catch (_) {
+      if (mounted) await refreshDeliveryMethods(app);
+    }
+  }
+
+  Future<void> refreshDeliveryMethods(AppProvider app) async {
+    String message;
+    try {
+      await app.refreshCart();
+      message = 'تغيّرت خيارات التوصيل. راجع الرسوم قبل إتمام الطلب.';
+    } catch (_) {
+      message = 'تعذّر تحديث خيارات التوصيل. حاول مرة أخرى.';
+    }
+    if (!mounted) return;
+    setState(() => deliveryMethodError = message);
+    await revealSection(deliveryMethodKey);
   }
 
   Widget title(String text, [IconData? icon]) => Padding(
@@ -50,7 +175,56 @@ class _CartScreenState extends State<CartScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
+    final selectedMethod = app.deliveryMethod;
+    final needsMethod =
+        app.deliveryMethods.isNotEmpty && selectedMethod == null;
+    final firstDate = today;
+    final selectedDate = date;
+    final lastVisibleDate =
+        DateTime(firstDate.year, firstDate.month, firstDate.day + 13);
+    final stripStart =
+        selectedDate != null && selectedDate.isAfter(lastVisibleDate)
+            ? selectedDate
+            : firstDate;
     return Scaffold(
+        backgroundColor: const Color(0xFFF1ECDE),
+        bottomNavigationBar: app.cartItems.isEmpty
+            ? null
+            : Padding(
+                padding: EdgeInsets.only(
+                    bottom: widget.navigationClearance +
+                        MediaQuery.paddingOf(context).bottom),
+                child: ColoredBox(
+                  color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 10),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final button = FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                            backgroundColor: DeliveryTimePicker.accent,
+                          ),
+                          onPressed: app.cartBusy ? null : () => proceed(app),
+                          child: const Text('أكمل الطلب',
+                              style: TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w800)),
+                        );
+                        // Wide carts: sits under the summary column.
+                        return constraints.maxWidth + 40 >= 840
+                            ? Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                heightFactor: 1,
+                                child: SizedBox(width: 368, child: button))
+                            : button;
+                      },
+                    ),
+                  ),
+                ),
+              ),
         body: SafeArea(
             bottom: false,
             child: Column(children: [
@@ -70,12 +244,12 @@ class _CartScreenState extends State<CartScreen> {
                                           size: 42,
                                           color: AppColors.deerBlood500)),
                                   SizedBox(height: 20),
-                                  Text('سلة المشتريات فارغة',
+                                  AppText('سلة المشتريات فارغة',
                                       style: TextStyle(
                                           fontSize: 24,
                                           fontWeight: FontWeight.w800)),
                                   SizedBox(height: 10),
-                                  Text(
+                                  AppText(
                                       'لم تقم بإضافة أي ذبائح أو قطعيات بعد. تصفح تشكيلة اللحوم الطازجة واختر ما يناسبك.',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
@@ -83,10 +257,13 @@ class _CartScreenState extends State<CartScreen> {
                                           height: 1.6,
                                           color: AppColors.textMuted)),
                                 ])))
-                    : SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(32, 12, 32, 140),
-                        child: Column(children: [
-                          const Text('سلة المشتريات',
+                    : LayoutBuilder(builder: (context, constraints) {
+                        // Flip cover screens (<300 px) need a smaller thumbnail.
+                        final thumbnail = MediaQuery.sizeOf(context).width < 300
+                            ? 56.0
+                            : 72.0;
+                        final intro = <Widget>[
+                          const AppText('سلة المشتريات',
                               style: TextStyle(
                                   fontSize: 24, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 4),
@@ -98,6 +275,8 @@ class _CartScreenState extends State<CartScreen> {
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.textMuted)),
                           const SizedBox(height: 24),
+                        ];
+                        final address = <Widget>[
                           DesignPanel(
                               child: Row(children: [
                             Container(
@@ -114,7 +293,7 @@ class _CartScreenState extends State<CartScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                  const Text('عنوان التوصيل (المنزل)',
+                                  const AppText('عنوان التوصيل (المنزل)',
                                       style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
@@ -127,6 +306,10 @@ class _CartScreenState extends State<CartScreen> {
                                           fontWeight: FontWeight.w800)),
                                   InkWell(
                                       onTap: () {
+                                        if (app.addresses.isEmpty) {
+                                          showAddresses(context);
+                                          return;
+                                        }
                                         final next = (app.addresses.indexWhere(
                                                     (a) =>
                                                         a.id ==
@@ -136,7 +319,8 @@ class _CartScreenState extends State<CartScreen> {
                                         selectDeliveryAddress(
                                             context, app.addresses[next]);
                                       },
-                                      child: const Text('تغيير عنوان التوصيل',
+                                      child: const AppText(
+                                          'تغيير عنوان التوصيل',
                                           style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w800,
@@ -146,6 +330,66 @@ class _CartScreenState extends State<CartScreen> {
                                 ])),
                           ])),
                           const SizedBox(height: 18),
+                        ];
+                        final schedule = <Widget>[
+                          if (app.deliveryMethods.isNotEmpty ||
+                              deliveryMethodError != null) ...[
+                            DesignPanel(
+                              key: deliveryMethodKey,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  title('نوع التوصيل',
+                                      Icons.local_shipping_outlined),
+                                  for (final method in app.deliveryMethods)
+                                    ChoiceTile(
+                                      title: method.name,
+                                      subtitle: method.price == 0
+                                          ? 'مجاني'
+                                          : money(method.price,
+                                              currency: app.cartCurrency,
+                                              englishDigits: true),
+                                      selected: selectedMethod?.id == method.id,
+                                      onTap: () => selectMethod(app, method.id),
+                                    ),
+                                  if (deliveryMethodError case final message?)
+                                    Semantics(
+                                      liveRegion: true,
+                                      child: Text(message,
+                                          style: const TextStyle(
+                                              color: AppColors.error,
+                                              fontWeight: FontWeight.w700)),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                          ],
+                          DeliveryTimePicker(
+                            key: scheduleKey,
+                            days: List.generate(
+                                14,
+                                (index) => DateTime(stripStart.year,
+                                    stripStart.month, stripStart.day + index)),
+                            date: date,
+                            slot: slot,
+                            slots: slots,
+                            error: scheduleError,
+                            onDate: (value) {
+                              if (!DateUtils.isSameDay(date, value)) {
+                                chooseDate(value);
+                              }
+                            },
+                            onSlot: (value) => setState(() {
+                              slot = value;
+                              scheduleError = null;
+                            }),
+                            onCalendar: openCalendar,
+                            onRetry: () => chooseDate(date!),
+                          ),
+                          const SizedBox(height: 18),
+                        ];
+                        final items = <Widget>[
                           title('المنتجات المختارة'),
                           for (int i = 0; i < app.cartItems.length; i++)
                             Padding(
@@ -160,11 +404,11 @@ class _CartScreenState extends State<CartScreen> {
                                           ClipRRect(
                                               borderRadius:
                                                   BorderRadius.circular(14),
-                                              child: Image.asset(
+                                              child: CatalogImage(
                                                   app.cartItems[i].product
                                                       .mainImage,
-                                                  width: 72,
-                                                  height: 72,
+                                                  width: thumbnail,
+                                                  height: thumbnail,
                                                   fit: BoxFit.cover)),
                                           const SizedBox(width: 14),
                                           Expanded(
@@ -182,7 +426,20 @@ class _CartScreenState extends State<CartScreen> {
                                                             FontWeight.w800)),
                                                 const SizedBox(height: 4),
                                                 Text(
-                                                    '${app.cartItems[i].weightLabel} · ${app.cartItems[i].cut}',
+                                                    [
+                                                      app.cartItems[i]
+                                                          .weightLabel,
+                                                      app.cartItems[i].cut,
+                                                      app.cartItems[i]
+                                                          .packaging,
+                                                      app.cartItems[i]
+                                                          .preferences
+                                                          .join('، '),
+                                                      app.cartItems[i].notes,
+                                                    ]
+                                                        .where((label) =>
+                                                            label.isNotEmpty)
+                                                        .join(' · '),
                                                     style: const TextStyle(
                                                         fontSize: 13,
                                                         height: 1.4,
@@ -190,8 +447,13 @@ class _CartScreenState extends State<CartScreen> {
                                                             .textMuted)),
                                                 const SizedBox(height: 6),
                                                 Text(
-                                                    money(app.cartItems[i]
-                                                        .totalPrice),
+                                                    money(
+                                                        app.cartItems[i]
+                                                            .totalPrice,
+                                                        currency: app
+                                                            .cartItems[i]
+                                                            .product
+                                                            .currency),
                                                     style: const TextStyle(
                                                         fontSize: 20,
                                                         fontWeight:
@@ -201,21 +463,40 @@ class _CartScreenState extends State<CartScreen> {
                                               ])),
                                           const SizedBox(width: 6),
                                           Column(children: [
-                                            IconButton(
-                                                tooltip: 'حذف المنتج من السلة',
-                                                onPressed: () =>
-                                                    app.removeFromCart(i),
-                                                icon: const Icon(
-                                                    Icons.delete_outline,
-                                                    size: 15,
-                                                    color: AppColors.error)),
+                                            Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  IconButton(
+                                                      tooltip: 'تعديل المنتج',
+                                                      onPressed: app.cartBusy
+                                                          ? null
+                                                          : () =>
+                                                              editItem(app, i),
+                                                      icon: const Icon(
+                                                          Icons.edit_outlined,
+                                                          size: 15,
+                                                          color: AppColors
+                                                              .deerBlood500)),
+                                                  IconButton(
+                                                      tooltip:
+                                                          'حذف المنتج من السلة',
+                                                      onPressed: () =>
+                                                          changeQuantity(
+                                                              app, i, 0),
+                                                      icon: const Icon(
+                                                          Icons.delete_outline,
+                                                          size: 15,
+                                                          color:
+                                                              AppColors.error)),
+                                                ]),
                                             Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
                                                   _step(
                                                       Icons.remove,
                                                       'إنقاص',
-                                                      () => app.updateQuantity(
+                                                      () => changeQuantity(
+                                                          app,
                                                           i,
                                                           app.cartItems[i]
                                                                   .quantity -
@@ -236,7 +517,8 @@ class _CartScreenState extends State<CartScreen> {
                                                   _step(
                                                       Icons.add,
                                                       'زيادة',
-                                                      () => app.updateQuantity(
+                                                      () => changeQuantity(
+                                                          app,
                                                           i,
                                                           app.cartItems[i]
                                                                   .quantity +
@@ -256,105 +538,126 @@ class _CartScreenState extends State<CartScreen> {
                                     'مثال: يرجى تقطيع الذبيحة أرباع، تغليف كل 2 كجم على حدة، وفصل الشحم...'))
                           ])),
                           const SizedBox(height: 18),
-                          DesignPanel(
-                              child: Column(children: [
-                            title('تاريخ الاستلام والذبح',
-                                Icons.calendar_today_outlined),
-                            Text(DateFormat('EEEE d MMM', 'ar').format(date),
-                                style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.deerBlood500)),
-                            DeliveryCalendar(
-                                selected: date,
-                                onSelect: (d) => setState(() => date = d)),
-                          ])),
-                          const SizedBox(height: 18),
-                          DesignPanel(
-                              child: Column(children: [
-                            title('مواعيد التوصيل المتاحة', Icons.access_time),
-                            GridView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: kDeliverySlots.length,
-                              gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: 3,
-                                      mainAxisExtent: 42,
-                                      crossAxisSpacing: 10,
-                                      mainAxisSpacing: 10),
-                              itemBuilder: (_, i) => InkWell(
-                                  onTap: () =>
-                                      setState(() => slot = kDeliverySlots[i]),
-                                  child: Container(
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                          color: slot == kDeliverySlots[i]
-                                              ? AppColors.deerBlood50
-                                              : Colors.white,
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                          border: Border.all(
-                                              color: slot == kDeliverySlots[i]
-                                                  ? AppColors.deerBlood500
-                                                  : const Color(0xFFE2DCDC))),
-                                      child: Text(kDeliverySlots[i],
-                                          style: TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w700,
-                                              color: slot == kDeliverySlots[i]
-                                                  ? AppColors.deerBlood500
-                                                  : AppColors.textPrimary)))),
-                            ),
-                          ])),
-                          const SizedBox(height: 18),
+                        ];
+                        final summary = <Widget>[
                           DesignPanel(
                               child: Column(children: [
                             title('ملخص الحساب'),
-                            bill('المجموع الفرعي للطلب',
-                                money(app.cartSubtotal)),
-                            bill('رسوم التوصيل والسيارة المبردة',
-                                money(app.deliveryFee)),
-                            bill('ضريبة القيمة المضافة (شاملة)', 'مشمولة'),
+                            bill(
+                                'المجموع الفرعي للطلب',
+                                money(app.cartSubtotal,
+                                    currency: app.cartCurrency)),
+                            bill(
+                                'رسوم التوصيل',
+                                needsMethod
+                                    ? 'بعد اختيار النوع'
+                                    : app.deliveryFee == 0
+                                        ? 'مجاني'
+                                        : money(app.deliveryFee,
+                                            currency: app.cartCurrency,
+                                            englishDigits: true)),
+                            if (app.accountApi == null)
+                              bill('ضريبة القيمة المضافة (شاملة)', 'مشمولة'),
+                            if (app.cartDiscount > 0)
+                              bill('الخصم',
+                                  '- ${money(app.cartDiscount, currency: app.cartCurrency)}'),
+                            if (app.cartTax > 0)
+                              bill(
+                                  'ضريبة القيمة المضافة',
+                                  money(app.cartTax,
+                                      currency: app.cartCurrency)),
                             const Divider(height: 24),
                             Row(children: [
-                              const Expanded(
+                              Expanded(
                                   child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                    Text('الإجمالي النهائي',
+                                    const AppText('الإجمالي النهائي',
                                         style: TextStyle(
                                             fontSize: 18,
                                             fontWeight: FontWeight.w800)),
-                                    Text('الدفع عند الاستلام أو مدى / فيزا',
-                                        style: TextStyle(
+                                    Text(
+                                        app.accountApi == null
+                                            ? 'الدفع عند الاستلام أو مدى / فيزا'
+                                            : 'الدفع عند الاستلام',
+                                        style: const TextStyle(
                                             fontSize: 12,
                                             color: AppColors.textMuted)),
                                   ])),
-                              Text(money(app.cartTotal),
+                              Text(
+                                  needsMethod
+                                      ? '—'
+                                      : money(app.cartTotal,
+                                          currency: app.cartCurrency,
+                                          englishDigits: true),
                                   style: const TextStyle(
                                       fontSize: 22,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.deerBlood500))
                             ]),
                           ])),
-                          const SizedBox(height: 18),
-                          PrimaryButton(
-                              label: 'متابعة الدفع (${money(app.cartTotal)})',
-                              onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                      builder: (_) => CheckoutScreen(
-                                          order: OrderSummary(
-                                              subtotal: app.cartSubtotal,
-                                              deliveryFee: app.deliveryFee,
-                                              date: date,
-                                              slot: slot,
-                                              address: app.currentAddress))))),
-                        ])),
+                        ];
+                        if (constraints.maxWidth >= 840) {
+                          // Tablets: items on one side, delivery and totals on the other.
+                          return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                    child: SingleChildScrollView(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            12, 12, 20, 20),
+                                        child: Column(
+                                            children: [...intro, ...items]))),
+                                SizedBox(
+                                    width: 400,
+                                    child: SingleChildScrollView(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            20, 12, 12, 20),
+                                        child: Column(children: [
+                                          ...address,
+                                          ...schedule,
+                                          ...summary,
+                                        ]))),
+                              ]);
+                        }
+                        return SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                            child: ContentWidth(
+                                child: Column(children: [
+                              ...intro,
+                              ...address,
+                              ...schedule,
+                              ...items,
+                              ...summary,
+                            ])));
+                      }),
               )
             ])));
+  }
+
+  /// Reopens the cart line in its product screen with the saved selections.
+  Future<void> editItem(AppProvider app, int index) async {
+    final item = app.cartItems[index];
+    // Cart rows carry a trimmed product; the catalog copy has every option.
+    final product = app.products
+            .where((product) => product.id == item.product.id)
+            .firstOrNull ??
+        item.product;
+    await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+            builder: (_) => ProductDetailsScreen(
+                product: product, editing: item, editingIndex: index)));
+  }
+
+  Future<void> changeQuantity(AppProvider app, int index, num quantity) async {
+    try {
+      await app.changeCartQuantity(index, quantity);
+      if (mounted && app.cartItems.isEmpty) setState(clearSchedule);
+    } catch (_) {
+      if (mounted) showSnack(context, 'تعذّر تعديل السلة.');
+    }
   }
 
   Widget _step(IconData icon, String label, VoidCallback tap) => SizedBox(
@@ -371,101 +674,10 @@ Widget bill(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(children: [
       Expanded(
-          child: Text(label,
+          child: AppText(label,
               style:
                   const TextStyle(fontSize: 13, color: AppColors.textMuted))),
       const SizedBox(width: 8),
       Text(value,
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
     ]));
-
-class DeliveryCalendar extends StatefulWidget {
-  final DateTime selected;
-  final ValueChanged<DateTime> onSelect;
-  const DeliveryCalendar(
-      {super.key, required this.selected, required this.onSelect});
-  @override
-  State<DeliveryCalendar> createState() => _DeliveryCalendarState();
-}
-
-class _DeliveryCalendarState extends State<DeliveryCalendar> {
-  late DateTime month;
-  @override
-  void initState() {
-    super.initState();
-    month = DateTime(widget.selected.year, widget.selected.month);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final first = month.weekday % 7;
-    final days = DateTime(month.year, month.month + 1, 0).day;
-    return Column(children: [
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        IconButton(
-            tooltip: 'الشهر السابق',
-            onPressed: () =>
-                setState(() => month = DateTime(month.year, month.month - 1)),
-            icon: const Icon(Icons.chevron_right, size: 20)),
-        Text(DateFormat('MMMM yyyy', 'ar').format(month),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-        IconButton(
-            tooltip: 'الشهر التالي',
-            onPressed: () =>
-                setState(() => month = DateTime(month.year, month.month + 1)),
-            icon: const Icon(Icons.chevron_left, size: 20)),
-      ]),
-      Row(children: [
-        for (final day in [
-          'أحد',
-          'إثنين',
-          'ثلاثاء',
-          'أربعاء',
-          'خميس',
-          'جمعة',
-          'سبت'
-        ])
-          Expanded(
-              child: Text(day,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 10, color: AppColors.textMuted)))
-      ]),
-      GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: first + days,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 7,
-            mainAxisExtent: 36,
-            crossAxisSpacing: 3,
-            mainAxisSpacing: 6),
-        itemBuilder: (_, i) {
-          if (i < first) return const SizedBox();
-          final value = DateTime(month.year, month.month, i - first + 1);
-          final selected = DateUtils.isSameDay(value, widget.selected);
-          return InkWell(
-              onTap:
-                  value.isBefore(today) ? null : () => widget.onSelect(value),
-              child: Container(
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.deerBlood500
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10)),
-                  child: Text(ArabicNumbers.convert(value.day),
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight:
-                              selected ? FontWeight.w800 : FontWeight.w600,
-                          color: selected
-                              ? Colors.white
-                              : value.isBefore(today)
-                                  ? const Color(0xFFC4BCB8)
-                                  : AppColors.textPrimary))));
-        },
-      ),
-    ]);
-  }
-}

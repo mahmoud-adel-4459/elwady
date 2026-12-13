@@ -1,8 +1,23 @@
+import 'app_content_widgets.dart';
 import 'package:flutter/material.dart';
 import '../core/constants/colors.dart';
 import '../core/utils/arabic_numbers.dart';
+import '../core/utils/responsive.dart';
 
-String money(num value) => '${ArabicNumbers.convert(value.round())} ج.م';
+String money(num value, {String currency = 'EGP', bool englishDigits = false}) {
+  final amount =
+      value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(2);
+  final digits = englishDigits || currency == 'SAR'
+      ? amount
+      : ArabicNumbers.convert(amount);
+  return '$digits ${currencySymbol(currency)}';
+}
+
+String currencySymbol(String currency) => switch (currency) {
+      'EGP' => 'ج.م',
+      'SAR' => '\u20C1',
+      _ => currency,
+    };
 
 class PrimaryButton extends StatelessWidget {
   final String label;
@@ -27,7 +42,7 @@ class PrimaryButton extends StatelessWidget {
                   side: const BorderSide(color: Color(0xFFE9DADD)),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16))),
-              child: Text(label,
+              child: AppText(label,
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.w700)))
           : FilledButton(
@@ -37,7 +52,7 @@ class PrimaryButton extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16))),
-              child: Text(label,
+              child: AppText(label,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w700))));
@@ -55,7 +70,7 @@ class ScreenHeading extends StatelessWidget {
       child: Stack(alignment: Alignment.center, children: [
         Padding(
             padding: const EdgeInsets.symmetric(horizontal: 44),
-            child: Text(title,
+            child: AppText(title,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: fontSize, fontWeight: FontWeight.w800))),
@@ -102,25 +117,28 @@ class AuthShell extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-          child: LayoutBuilder(
-        builder: (_, bounds) => SingleChildScrollView(
-            child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: bounds.maxHeight),
-          child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 52, 20, 32),
-              child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: header),
-                    ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 350),
-                        child: child),
-                    const SizedBox(height: 10),
-                  ])),
-        )),
-      )));
+          child: ContentWidth(
+              maxWidth: 480,
+              child: LayoutBuilder(
+                builder: (_, bounds) => SingleChildScrollView(
+                    child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: bounds.maxHeight),
+                  child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 52, 20, 32),
+                      child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: header),
+                            ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 350),
+                                child: child),
+                            const SizedBox(height: 10),
+                          ])),
+                )),
+              ))));
 }
 
 InputDecoration designInput(String hint, {IconData? icon}) => InputDecoration(
@@ -174,7 +192,7 @@ class ChoiceTile extends StatelessWidget {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                    Text(title,
+                    AppText(title,
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight:
@@ -183,7 +201,7 @@ class ChoiceTile extends StatelessWidget {
                                 ? AppColors.deerBlood500
                                 : AppColors.textPrimary)),
                     if (subtitle != null)
-                      Text(subtitle!,
+                      AppText(subtitle!,
                           style: const TextStyle(
                               fontSize: 11, color: AppColors.textMuted)),
                   ])),

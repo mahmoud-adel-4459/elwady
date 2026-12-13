@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "183416500867",
+    "project_id": "alwadi-8ee7b",
+    "storage_bucket": "alwadi-8ee7b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:183416500867:android:3f62983c8a34c78900a1b6",
+        "android_client_info": {
+          "package_name": "com.alwady.butchery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBofGkjm6a5G8z2kSYCtDSaMjgVMswSoqw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
