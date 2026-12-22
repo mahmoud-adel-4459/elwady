@@ -27,10 +27,9 @@ class DeliverySlot {
   }
 
   String _period(String time) => _hour(time) < 12 ? 'ص' : 'م';
-  String get startClock => _clock(startsAt);
-  String get periodLabel =>
-      '${_period(startsAt)} – ${_clock(endsAt)} ${_period(endsAt)}';
-  String get label => '$startClock $periodLabel';
+  String get startLabel => '${_clock(startsAt)} ${_period(startsAt)}';
+  String get endLabel => '${_clock(endsAt)} ${_period(endsAt)}';
+  String get label => 'من $startLabel إلى $endLabel';
 
   DateTime scheduledAtUtc(DateTime day) => DateTime.utc(day.year, day.month,
           day.day, _hour(startsAt), int.parse(startsAt.substring(3, 5)))

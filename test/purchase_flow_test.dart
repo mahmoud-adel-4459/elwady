@@ -350,6 +350,10 @@ void main() {
     expect(find.byType(CheckoutScreen), findsNothing);
 
     final morning = find.byKey(const ValueKey('delivery-period-09:00'));
+    for (final line in ['من 09:00 ص', 'إلى 12:00 م']) {
+      expect(find.descendant(of: morning, matching: find.text(line)),
+          findsOneWidget);
+    }
     await tester.ensureVisible(morning);
     await tester.tap(morning);
     final otherDay = find.byKey(const ValueKey('delivery-day-2'));

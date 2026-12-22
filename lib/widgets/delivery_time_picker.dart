@@ -119,8 +119,8 @@ class DeliveryTimePicker extends StatelessWidget {
                                   child: _DeliveryTile(
                                     key: ValueKey(
                                         'delivery-period-${period.id}'),
-                                    value: period.startClock,
-                                    bottom: period.periodLabel,
+                                    value: 'من ${period.startLabel}',
+                                    secondValue: 'إلى ${period.endLabel}',
                                     selected: slot?.id == period.id,
                                     onTap: isAvailable(period)
                                         ? () => onSlot(period)
@@ -178,14 +178,16 @@ class _DeliveryTile extends StatelessWidget {
     super.key,
     this.top,
     required this.value,
-    required this.bottom,
+    this.secondValue,
+    this.bottom,
     required this.selected,
     required this.onTap,
   });
 
   final String? top;
   final String value;
-  final String bottom;
+  final String? secondValue;
+  final String? bottom;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -193,17 +195,17 @@ class _DeliveryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = onTap != null;
     const accent = DeliveryTimePicker.accent;
-    final color = selected
-        ? accent
-        : active
-            ? AppColors.textPrimary
-            : AppColors.textMuted;
+    final color = selected ? accent : AppColors.textPrimary;
     return Semantics(
       button: true,
       selected: selected,
       enabled: active,
       child: Material(
-        color: selected ? const Color(0xFFFAF2F6) : Colors.white,
+        color: selected
+            ? const Color(0xFFFAF2F6)
+            : active
+                ? Colors.white
+                : const Color(0xFFF1F1F1),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: selected ? accent : const Color(0xFFE5E5E5)),
@@ -224,17 +226,25 @@ class _DeliveryTile extends StatelessWidget {
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: color)),
-                  Text(value,
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                          color: color)),
-                  Text(bottom,
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: selected ? accent : AppColors.textMuted)),
+                  for (final line in [
+                    value,
+                    if (secondValue != null) secondValue!
+                  ])
+                    Text(line,
+                        style: TextStyle(
+                            fontSize: secondValue == null ? 21 : 16,
+                            fontWeight: FontWeight.w800,
+                            decoration:
+                                active ? null : TextDecoration.lineThrough,
+                            decorationColor: AppColors.error,
+                            decorationThickness: 2,
+                            color: color)),
+                  if (bottom case final label?)
+                    Text(label,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: selected ? accent : AppColors.textMuted)),
                 ],
               ),
             ),
