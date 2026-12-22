@@ -1,12 +1,13 @@
 import '../widgets/app_content_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import '../core/constants/colors.dart';
+import '../core/constants/contact.dart';
 import '../core/utils/arabic_numbers.dart';
 import '../providers/app_provider.dart';
 import '../providers/loyalty_provider.dart';
 import '../widgets/customer_avatar.dart';
+import '../widgets/external_links.dart';
 import '../widgets/loyalty_card.dart';
 import 'account_screens.dart';
 import 'loyalty_wallet_screen.dart';
@@ -121,7 +122,9 @@ class ProfileScreen extends StatelessWidget {
                                   builder: (_) =>
                                       const NotificationsScreen()))),
                       _item(Icons.headset_mic_outlined, 'المساعدة والدعم',
-                          'دردشة ٢٤/٧ معنا', openSupport),
+                          'الأسئلة الشائعة وإرسال رسالة', openSupport),
+                      _item(Icons.privacy_tip_outlined, 'سياسة الخصوصية', null,
+                          () => openPrivacyPolicy(context)),
                       _item(
                           Icons.logout,
                           app.accountApi != null && !app.authenticated
@@ -151,56 +154,48 @@ class ProfileScreen extends StatelessWidget {
                         }
                       }, last: true),
                     ]),
-                    const SizedBox(height: 14),
-                    InkWell(
-                        onTap: openSupport,
-                        borderRadius: BorderRadius.circular(18),
-                        child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 10),
-                            decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(18),
-                                gradient: const LinearGradient(colors: [
-                                  Color(0xFFD0F4DC),
-                                  Color(0xFFBBEFCE)
-                                ])),
-                            child: const Row(children: [
-                              CircleAvatar(
-                                  radius: 17,
-                                  backgroundColor: Color(0xFF26CE50),
-                                  child: Icon(Icons.phone,
-                                      size: 19, color: Colors.white)),
-                              SizedBox(width: 10),
-                              Expanded(
-                                  child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                    AppText('تواصل معنا عبر الواتس',
-                                        style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w800)),
-                                    AppText(
-                                        'تواصل معنا في أي وقت عبر الدردشة المتاحة ٢٤ ساعة',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF6E8173))),
+                    if (kWhatsAppNumber.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      InkWell(
+                          onTap: () => openWhatsApp(context),
+                          borderRadius: BorderRadius.circular(18),
+                          child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(18),
+                                  gradient: const LinearGradient(colors: [
+                                    Color(0xFFD0F4DC),
+                                    Color(0xFFBBEFCE)
                                   ])),
-                              Icon(Icons.chevron_right, size: 16),
-                            ]))),
+                              child: const Row(children: [
+                                CircleAvatar(
+                                    radius: 17,
+                                    backgroundColor: Color(0xFF26CE50),
+                                    child: Icon(Icons.phone,
+                                        size: 19, color: Colors.white)),
+                                SizedBox(width: 10),
+                                Expanded(
+                                    child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                      AppText('تواصل معنا عبر الواتس',
+                                          style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w800)),
+                                      AppText('راسلنا مباشرة على واتساب',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF6E8173))),
+                                    ])),
+                                Icon(Icons.chevron_right, size: 16),
+                              ]))),
+                    ],
                     const SizedBox(height: 16),
-                    const Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _Social(network: 'snapchat'),
-                          _Social(network: 'facebook'),
-                          _Social(network: 'tiktok'),
-                        ]),
-                    const SizedBox(height: 16),
-                    const AppText(
-                        'رقم السجل التجاري: 123456789\nإصدار التطبيق: 1.0.0',
+                    const AppText('إصدار التطبيق: 1.0.0',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontSize: 10,
@@ -250,17 +245,4 @@ class ProfileScreen extends StatelessWidget {
                   size: 16, color: AppColors.textMuted),
             ]),
           ));
-}
-
-class _Social extends StatelessWidget {
-  final String network;
-  const _Social({required this.network});
-  @override
-  Widget build(BuildContext context) => Column(children: [
-        SvgPicture.asset('assets/images/social_$network.svg',
-            width: 24, height: 24),
-        const SizedBox(height: 4),
-        const Text('@El-Wady',
-            style: TextStyle(fontSize: 11, color: AppColors.textMuted))
-      ]);
 }

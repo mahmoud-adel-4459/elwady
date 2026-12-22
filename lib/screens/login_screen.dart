@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../core/constants/colors.dart';
 import '../providers/app_provider.dart';
 import '../widgets/design_widgets.dart';
+import '../widgets/external_links.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -127,12 +128,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     style:
                         const TextStyle(fontSize: 12, color: AppColors.error))),
           const Padding(
-              padding: EdgeInsets.fromLTRB(0, 18, 0, 24),
+              padding: EdgeInsets.only(top: 18),
               child: AppText(
                   'بمتابعتك أنت توافق على الشروط والأحكام و سياسة الخصوصية',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       fontSize: 12, height: 1.6, color: AppColors.textMuted))),
+          const PrivacyPolicyButton(),
+          const SizedBox(height: 12),
           PrimaryButton(label: 'التالي', onPressed: sending ? null : submit),
         ]),
       );

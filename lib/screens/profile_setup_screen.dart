@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/constants/colors.dart';
 import '../providers/app_provider.dart';
 import '../widgets/design_widgets.dart';
+import '../widgets/external_links.dart';
 
 const kSaudiCities = [
   'الرياض',
@@ -203,6 +204,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     style: TextStyle(
                         fontSize: 12, height: 1.5, color: AppColors.textMuted)))
           ]),
+          const PrivacyPolicyButton(),
           if (error != null)
             Padding(
                 padding: const EdgeInsets.only(top: 12),

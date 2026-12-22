@@ -143,8 +143,13 @@ class AddressesSheet extends StatelessWidget {
                                   style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w800)),
-                              const AppText('الرياض، المملكة العربية السعودية',
-                                  style: TextStyle(
+                              Text(
+                                  [
+                                    if (address.city?.isNotEmpty ?? false)
+                                      address.city!,
+                                    'المملكة العربية السعودية',
+                                  ].join('، '),
+                                  style: const TextStyle(
                                       fontSize: 11,
                                       color: AppColors.textMuted)),
                               const SizedBox(height: 10),
@@ -217,76 +222,9 @@ class AddressesSheet extends StatelessWidget {
                   onPressed: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => const LocationPickerScreen()))),
+                          builder: (_) => const AddressFormScreen()))),
             ])));
   }
-}
-
-class LocationPickerScreen extends StatelessWidget {
-  const LocationPickerScreen({super.key});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-          body: Stack(fit: StackFit.expand, children: [
-        Image.asset('assets/images/product_2.jpg', fit: BoxFit.cover),
-        Align(
-            alignment: Alignment.topCenter,
-            child: Container(
-                decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius:
-                        BorderRadius.vertical(bottom: Radius.circular(22))),
-                child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                        child:
-                            Column(mainAxisSize: MainAxisSize.min, children: [
-                          ScreenHeading(
-                              title: 'اختر منطقة التوصيل',
-                              fontSize: 17,
-                              onBack: () => Navigator.pop(context)),
-                          TextField(
-                              decoration: designInput('ابحث عن حيك أو مدينتك',
-                                  icon: Icons.search)),
-                          const SizedBox(height: 10),
-                          const DesignPanel(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
-                              radius: 12,
-                              child: Row(children: [
-                                Icon(Icons.location_on_outlined,
-                                    size: 14, color: AppColors.deerBlood700),
-                                SizedBox(width: 6),
-                                Expanded(
-                                    child: AppText(
-                                        'موقعك الحالي: حي الياسمين، الرياض',
-                                        style: TextStyle(fontSize: 12)))
-                              ])),
-                        ]))))),
-        const Center(
-            child: Icon(Icons.location_on,
-                size: 44, color: AppColors.deerBlood700)),
-        Positioned(
-            left: 20,
-            bottom: 96,
-            child: IconButton(
-                tooltip: 'موقعي',
-                onPressed: () => showSnack(
-                    context, 'تم تحديد موقعك الحالي: حي الياسمين، الرياض'),
-                style: IconButton.styleFrom(backgroundColor: Colors.white),
-                icon: const Icon(Icons.navigation_outlined, size: 18))),
-        Positioned(
-            left: 20,
-            right: 20,
-            bottom: 24 + MediaQuery.paddingOf(context).bottom,
-            child: PrimaryButton(
-                label: 'تأكيد المنطقة',
-                height: 52,
-                onPressed: () => Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute<void>(
-                        builder: (_) => const AddressFormScreen())))),
-      ]));
 }
 
 class PersonalInfoScreen extends StatelessWidget {

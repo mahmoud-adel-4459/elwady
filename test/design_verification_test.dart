@@ -19,6 +19,7 @@ import 'package:alwady_app/screens/checkout_screen.dart';
 import 'package:alwady_app/screens/thank_you_screen.dart';
 import 'package:alwady_app/screens/order_tracking_screen.dart';
 import 'package:alwady_app/screens/account_screens.dart';
+import 'package:alwady_app/screens/flow_screens.dart';
 import 'package:alwady_app/screens/notifications_screen.dart';
 import 'widget_test.dart' show host;
 
@@ -207,7 +208,7 @@ void main() {
       await capture('thank-you', ThankYouScreen(order: order));
       await capture('order-tracking', const OrderTrackingScreen());
       await capture('personal-info', const PersonalInfoScreen());
-      await capture('location-picker', const LocationPickerScreen());
+      await capture('address-form', const AddressFormScreen());
       await capture('favorites', const FavoritesScreen());
       await capture('notifications', const NotificationsScreen());
       app.setTab(4);

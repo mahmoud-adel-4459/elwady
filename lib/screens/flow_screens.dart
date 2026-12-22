@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/colors.dart';
+import '../core/constants/contact.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator;
 import '../core/utils/arabic_numbers.dart';
 import '../data/device_location.dart';
@@ -10,9 +11,8 @@ import '../models/delivery_address.dart';
 import '../models/order_record.dart';
 import '../providers/app_provider.dart';
 import '../widgets/design_widgets.dart';
+import '../widgets/external_links.dart';
 import '../core/utils/responsive.dart';
-
-const supportPhone = '+966 800 123 4567';
 
 void showSnack(BuildContext context, String message) =>
     ScaffoldMessenger.of(context)
@@ -100,10 +100,7 @@ class _SupportScreenState extends State<SupportScreen> {
       'هل يمكنني تعديل أو إلغاء الطلب؟',
       'يمكنك التواصل معنا قبل بدء التجهيز لتعديل الطلب أو إلغائه دون أي رسوم.'
     ),
-    (
-      'ما طرق الدفع المتاحة؟',
-      'نقبل بطاقات مدى وماستركارد وفيزا، والدفع نقداً أو بالشبكة عند الاستلام.'
-    ),
+    ('ما طرق الدفع المتاحة؟', 'تظهر طرق الدفع المتاحة لطلبك عند إتمام الطلب.'),
     (
       'كيف أضمن جودة اللحوم؟',
       'جميع الذبائح تُذبح في نفس اليوم تحت إشراف بيطري كامل مع ضمان الجودة الذهبي.'
@@ -178,24 +175,29 @@ class _SupportScreenState extends State<SupportScreen> {
                 ScreenHeading(
                     title: 'المساعدة والدعم',
                     onBack: () => Navigator.pop(context)),
-                Row(children: [
-                  contactTile(Icons.phone, 'واتساب', 'متاح ٢٤/٧',
-                      const Color(0xFFD0F4DC), const Color(0xFF26CE50), () {
-                    Clipboard.setData(const ClipboardData(text: supportPhone));
-                    showSnack(context, 'تم نسخ رقم الواتس: $supportPhone');
-                  }),
-                  const SizedBox(width: 12),
-                  contactTile(
-                      Icons.headset_mic_outlined,
-                      'اتصال',
-                      'خدمة العملاء',
-                      AppColors.deerBlood50,
-                      AppColors.deerBlood500, () {
-                    Clipboard.setData(const ClipboardData(text: supportPhone));
-                    showSnack(
-                        context, 'تم نسخ رقم خدمة العملاء: $supportPhone');
-                  }),
-                ]),
+                if (kWhatsAppNumber.isNotEmpty || kSupportPhone.isNotEmpty)
+                  Row(spacing: 12, children: [
+                    if (kWhatsAppNumber.isNotEmpty)
+                      contactTile(
+                          Icons.phone,
+                          'واتساب',
+                          'تواصل معنا',
+                          const Color(0xFFD0F4DC),
+                          const Color(0xFF26CE50),
+                          () => openWhatsApp(context)),
+                    if (kSupportPhone.isNotEmpty)
+                      contactTile(
+                          Icons.headset_mic_outlined,
+                          'اتصال',
+                          'خدمة العملاء',
+                          AppColors.deerBlood50,
+                          AppColors.deerBlood500, () {
+                        Clipboard.setData(
+                            const ClipboardData(text: kSupportPhone));
+                        showSnack(
+                            context, 'تم نسخ رقم خدمة العملاء: $kSupportPhone');
+                      }),
+                  ]),
                 const Padding(
                     padding: EdgeInsets.only(top: 22, bottom: 10),
                     child: AppText('الأسئلة الشائعة',
