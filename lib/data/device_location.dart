@@ -20,6 +20,19 @@ Future<bool> requestLocationPermission() async {
       permission == LocationPermission.always;
 }
 
+/// Tablets without GPS, and phones indoors, only get a network position.
+Future<Position> _readPosition() async {
+  try {
+    return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 10)));
+  } catch (_) {
+    return Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 15)));
+  }
+}
+
 /// The current device position, asking for permission when needed.
 /// Every failure surfaces as a [DeviceLocationException] with a message for the customer.
 Future<Position> currentDeviceLocation() async {
@@ -37,9 +50,7 @@ Future<Position> currentDeviceLocation() async {
               : 'لم يتم السماح بالوصول إلى موقعك.',
           openSettings: deniedForever);
     }
-    return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+    return await _readPosition();
   } on DeviceLocationException {
     rethrow;
   } catch (_) {

@@ -129,17 +129,7 @@ class StoreHeader extends StatelessWidget {
         Text('مساء الخير، ${app.customerName.split(' ').first}👋',
             style: const TextStyle(fontSize: 14, color: Color(0xFF7A7573))),
         InkWell(
-            onTap: () {
-              if (app.addresses.isEmpty) {
-                showAddresses(context);
-                return;
-              }
-              final next = (app.addresses
-                          .indexWhere((a) => a.id == app.currentAddress.id) +
-                      1) %
-                  app.addresses.length;
-              selectDeliveryAddress(context, app.addresses[next]);
-            },
+            onTap: () => showAddresses(context),
             child: Row(children: [
               SvgPicture.asset('assets/images/header_MapPin.svg',
                   width: 20, height: 20),

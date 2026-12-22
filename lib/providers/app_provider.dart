@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/utils/arabic_numbers.dart';
 import '../data/catalog_api.dart';
 import '../data/account_api.dart';
 import '../data/push_notifications.dart';
@@ -37,7 +38,8 @@ class AppProvider extends ChangeNotifier {
   Map<String, String> _appTexts = const {};
   String? appLogoUrl;
 
-  String appText(String defaultText) => _appTexts[defaultText] ?? defaultText;
+  String appText(String defaultText) =>
+      ArabicNumbers.toEnglish(_appTexts[defaultText] ?? defaultText);
   String? _sessionToken;
   String? _registrationToken;
   String _otpNumber = '';
@@ -401,6 +403,10 @@ class AppProvider extends ChangeNotifier {
   double get deliveryFee => _cartTotals == null
       ? (accountApi == null ? 25.0 : 0.0)
       : _amount(_cartTotals!['delivery_fee']);
+
+  /// True while the server cart has no address, so its delivery fee is unknown.
+  bool get cartNeedsAddress =>
+      _cartTotals != null && _serverCartAddressId == null;
   double get cartTotal => _cartTotals == null
       ? cartSubtotal + deliveryFee
       : _amount(_cartTotals!['total']);
@@ -926,6 +932,16 @@ class AppProvider extends ChangeNotifier {
     } else {
       addAddress(updated, makeDefault: makeDefault);
     }
+    await _loadOptional(_syncCartAddress);
+  }
+
+  /// Re-applies the current address so the cart's delivery fee follows an
+  /// address that was edited, replaced or deleted.
+  Future<void> _syncCartAddress() async {
+    if (_cartItems.isEmpty) return;
+    if (addresses.isEmpty) return refreshCart();
+    _serverCartAddressId = null;
+    await _cartOperation(() => _setServerCartAddress(currentAddress));
   }
 
   Future<void> deleteDeliveryAddress(String id) async {
@@ -941,6 +957,7 @@ class AppProvider extends ChangeNotifier {
     } else {
       removeAddress(id);
     }
+    if (accountApi != null) await _loadOptional(_syncCartAddress);
   }
 
   void submitPhoneNumber(String phone, String dialCode) {
@@ -1066,6 +1083,12 @@ class AppProvider extends ChangeNotifier {
     return specs.isEmpty ? name : '$name ($specs)';
   }
 
+  /// The API sends decimals ("1.000"); whole quantities show as "1".
+  num _quantity(Object? value) {
+    final quantity = num.parse(value.toString());
+    return quantity % 1 == 0 ? quantity.toInt() : quantity;
+  }
+
   void _applyCart(Map<String, dynamic> cart) {
     final items = <CartItem>[];
     final parser = CatalogApi(accountApi!.baseUrl);
@@ -1096,7 +1119,7 @@ class AppProvider extends ChangeNotifier {
         preferences: (row['preferences'] as List? ?? const [])
             .whereType<String>()
             .toList(),
-        quantity: num.parse(row['quantity'].toString()),
+        quantity: _quantity(row['quantity']),
         totalPrice: _amount(row['line_total']),
         notes: row['notes'] as String? ?? '',
       ));

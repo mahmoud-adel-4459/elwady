@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/colors.dart';
 import '../core/utils/arabic_numbers.dart';
+import '../data/account_api.dart';
 import '../models/delivery_slot.dart';
 import '../models/order_summary.dart';
 import '../providers/app_provider.dart';
@@ -480,9 +481,11 @@ class _CartScreenState extends State<CartScreen> {
                                                   IconButton(
                                                       tooltip:
                                                           'حذف المنتج من السلة',
-                                                      onPressed: () =>
-                                                          changeQuantity(
-                                                              app, i, 0),
+                                                      onPressed: app.cartBusy
+                                                          ? null
+                                                          : () =>
+                                                              changeQuantity(
+                                                                  app, i, 0),
                                                       icon: const Icon(
                                                           Icons.delete_outline,
                                                           size: 15,
@@ -495,12 +498,14 @@ class _CartScreenState extends State<CartScreen> {
                                                   _step(
                                                       Icons.remove,
                                                       'إنقاص',
-                                                      () => changeQuantity(
-                                                          app,
-                                                          i,
-                                                          app.cartItems[i]
-                                                                  .quantity -
-                                                              1)),
+                                                      app.cartBusy
+                                                          ? null
+                                                          : () => changeQuantity(
+                                                              app,
+                                                              i,
+                                                              app.cartItems[i]
+                                                                      .quantity -
+                                                                  1)),
                                                   Padding(
                                                       padding: const EdgeInsets
                                                           .symmetric(
@@ -517,12 +522,14 @@ class _CartScreenState extends State<CartScreen> {
                                                   _step(
                                                       Icons.add,
                                                       'زيادة',
-                                                      () => changeQuantity(
-                                                          app,
-                                                          i,
-                                                          app.cartItems[i]
-                                                                  .quantity +
-                                                              1)),
+                                                      app.cartBusy
+                                                          ? null
+                                                          : () => changeQuantity(
+                                                              app,
+                                                              i,
+                                                              app.cartItems[i]
+                                                                      .quantity +
+                                                                  1)),
                                                 ]),
                                           ]),
                                         ]))),
@@ -551,11 +558,13 @@ class _CartScreenState extends State<CartScreen> {
                                 'رسوم التوصيل',
                                 needsMethod
                                     ? 'بعد اختيار النوع'
-                                    : app.deliveryFee == 0
-                                        ? 'مجاني'
-                                        : money(app.deliveryFee,
-                                            currency: app.cartCurrency,
-                                            englishDigits: true)),
+                                    : app.cartNeedsAddress
+                                        ? 'بعد اختيار العنوان'
+                                        : app.deliveryFee == 0
+                                            ? 'مجاني'
+                                            : money(app.deliveryFee,
+                                                currency: app.cartCurrency,
+                                                englishDigits: true)),
                             if (app.accountApi == null)
                               bill('ضريبة القيمة المضافة (شاملة)', 'مشمولة'),
                             if (app.cartDiscount > 0)
@@ -655,12 +664,18 @@ class _CartScreenState extends State<CartScreen> {
     try {
       await app.changeCartQuantity(index, quantity);
       if (mounted && app.cartItems.isEmpty) setState(clearSchedule);
+    } on AccountApiException catch (error) {
+      // Stock and quantity limits come with a reason the customer can act on.
+      final reason = error.status == 422 && error.code != 'VALIDATION_FAILED'
+          ? error.message
+          : null;
+      if (mounted) showSnack(context, reason ?? 'تعذّر تعديل السلة.');
     } catch (_) {
       if (mounted) showSnack(context, 'تعذّر تعديل السلة.');
     }
   }
 
-  Widget _step(IconData icon, String label, VoidCallback tap) => SizedBox(
+  Widget _step(IconData icon, String label, VoidCallback? tap) => SizedBox(
       width: 24,
       height: 24,
       child: IconButton(

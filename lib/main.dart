@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
+import 'core/utils/arabic_numbers.dart';
 import 'providers/app_provider.dart';
 import 'providers/loyalty_provider.dart';
 import 'screens/splash_screen.dart';
@@ -23,6 +24,7 @@ final _navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ArabicNumbers.useEnglishDates();
   const defaultApiBaseUrl = 'https://alwadiksa.net/api/v1/';
   const configuredUrl = String.fromEnvironment('API_BASE_URL');
   final url = configuredUrl.isEmpty ? defaultApiBaseUrl : configuredUrl;

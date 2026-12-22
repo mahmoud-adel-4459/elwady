@@ -9,9 +9,9 @@ import '../core/utils/responsive.dart';
 class OrderTrackingScreen extends StatelessWidget {
   const OrderTrackingScreen({super.key});
   static const timeline = [
-    ('تم الطلب', '٢٧ يوليو ١٠:٣٠ ص'),
-    ('تم التأكيد', '٢٧ يوليو ١٠:٣٠ ص'),
-    ('جاري التحضير', 'تجهز منتجاتك بعناية • ٢٧ يوليو ١٠:٣٠ ص'),
+    ('تم الطلب', '27 يوليو 10:30 ص'),
+    ('تم التأكيد', '27 يوليو 10:30 ص'),
+    ('جاري التحضير', 'تجهز منتجاتك بعناية • 27 يوليو 10:30 ص'),
     ('المندوب في الطريق', ''),
     ('قريب جداً من موقعك', ''),
     ('تم التوصيل', ''),
@@ -173,17 +173,17 @@ class OrderTrackingScreen extends StatelessWidget {
                             child: Column(children: [
                               bill('التوصيل إلى', 'المنزل · حي الياسمين'),
                               bill('طريقة التوصيل', 'توصيل مبرّد سريع'),
-                              bill('الوقت المتوقع', 'خلال ٦٠ دقيقة')
+                              bill('الوقت المتوقع', 'خلال 60 دقيقة')
                             ])),
                         const SizedBox(height: 10),
                         DesignPanel(
                             radius: 16,
                             padding: const EdgeInsets.all(14),
                             child: Column(children: [
-                              bill('المجموع الفرعي', '١٬٠٤٠ ج.م'),
-                              bill('رسوم التوصيل', '٢٥ ج.م'),
+                              bill('المجموع الفرعي', '1,040 ج.م'),
+                              bill('رسوم التوصيل', '25 ج.م'),
                               const Divider(height: 20),
-                              bill('الإجمالي', '١٬٠٦٥ ج.م')
+                              bill('الإجمالي', '1,065 ج.م')
                             ])),
                       ])))),
       bottomNavigationBar: ContentWidth(
