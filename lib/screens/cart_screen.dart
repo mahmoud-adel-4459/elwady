@@ -66,6 +66,10 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   Future<void> proceed(AppProvider app) async {
+    if (app.cartNeedsAddress) {
+      showAddresses(context);
+      return;
+    }
     if (app.deliveryMethods.isNotEmpty && app.deliveryMethod == null) {
       setState(() => deliveryMethodError = 'الرجاء اختيار نوع التوصيل');
       await revealSection(deliveryMethodKey);

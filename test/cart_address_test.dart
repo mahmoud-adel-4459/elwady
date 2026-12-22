@@ -133,6 +133,10 @@ void main() {
     await pumpCart(tester, app);
     expect(find.text('بعد اختيار العنوان'), findsOneWidget);
     expect(find.text('مجاني'), findsNothing);
+
+    await tester.tap(find.text('أكمل الطلب'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddressesSheet), findsOneWidget);
   });
 
   testWidgets('a rejected quantity shows the reason from the server',
