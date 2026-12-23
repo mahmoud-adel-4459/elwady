@@ -327,14 +327,16 @@ void main() {
     expect(find.text('دفع المبلغ الإضافي'), findsOneWidget);
     await tester.tap(invoice);
     await tester.pumpAndSettle();
-    expect(find.text('إيصال الدفع الإلكتروني'), findsOneWidget);
+    expect(find.textContaining('313107759400003'), findsOneWidget);
+    expect(find.text('PAID'), findsOneWidget);
+    expect(find.textContaining('أكياس فاكيوم'), findsOneWidget);
     expect(find.text('AW-PAID'), findsOneWidget);
-    expect(find.text('09:00 – 12:00'), findsOneWidget);
-    expect(find.text('60.00 \u20C1'), findsWidgets);
-    expect(find.text('تسوية فرق الوزن'), findsOneWidget);
-    expect(find.text('-5.00 \u20C1'), findsOneWidget);
-    expect(find.text('55.00 \u20C1'), findsOneWidget);
-    expect(find.text('ملغي'), findsOneWidget);
+    expect(find.textContaining('9 AM - 12 PM'), findsOneWidget);
+    expect(find.textContaining('60.00 \u20C1'), findsWidgets);
+    expect(find.textContaining('تسوية فرق الوزن'), findsOneWidget);
+    expect(find.textContaining('-5.00 \u20C1'), findsOneWidget);
+    expect(find.textContaining('55.00 \u20C1'), findsOneWidget);
+    expect(find.textContaining('ملغي'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -811,7 +813,25 @@ class StoreApiFixture extends AccountApi {
           'number': 'AW-PAID',
           'merchant': 'الوادي للذبائح',
           'created_at': '2030-01-01 15:00',
-          'delivery_period': '09:00 – 12:00',
+          'vat_number': '313107759400003',
+          'city': 'جدة',
+          'delivery_date_text': '1 يناير, 2030',
+          'delivery_period': '9 AM - 12 PM',
+          'items': [
+            {
+              'name': 'حري جبر',
+              'variant': '16-17 كجم',
+              'portion': 'كامل',
+              'quantity': '1',
+              'cutting': 'تقطيع شوربة',
+              'packaging': 'أكياس فاكيوم',
+              'preferences': [],
+              'amount': '45.00',
+            },
+          ],
+          'totals': [
+            {'label': 'رسوم التوصيل', 'amount': '15.00'},
+          ],
           'currency': 'SAR',
           'payment_method': 'مدى',
           'payment_status': 'مدفوع',

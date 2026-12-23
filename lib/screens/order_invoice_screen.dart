@@ -159,133 +159,145 @@ class _Receipt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final barcode = invoice['barcode'] as Map<String, dynamic>?;
-    final theme = Theme.of(context);
-    final heading =
-        theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800);
-    final small = theme.textTheme.bodySmall;
+    final number = _text('number');
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Image.asset('assets/images/logo_alwadi_burgundy.png',
-              height: 68, fit: BoxFit.contain),
-          Text(_text('merchant'), textAlign: TextAlign.center, style: heading),
-          Text('إيصال الدفع الإلكتروني',
-              textAlign: TextAlign.center, style: small),
-          if (_text('vat_number').isNotEmpty)
-            Text('الرقم الضريبي ${_text('vat_number')}',
-                textAlign: TextAlign.center, style: small),
-          if (barcode != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 4),
-              child: Semantics(
-                label: 'باركود الطلب',
-                child: SizedBox(
-                  height: 44,
-                  child: CustomPaint(painter: _BarcodePainter(barcode)),
+      color: Colors.white,
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Colors.black, fontSize: 13, height: 1.6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Image.asset('assets/images/logo_alwadi_burgundy.png',
+                height: 86, fit: BoxFit.contain),
+            const SizedBox(height: 8),
+            Text(_text('merchant'),
+                textAlign: TextAlign.center,
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            if (_text('legal_name').isNotEmpty)
+              Text(_text('legal_name'), textAlign: TextAlign.center),
+            _line('الرقم الضريبي', _text('vat_number'), center: true),
+            _line('الرقم الموحد', _text('unified_number'), center: true),
+            const _DashedLine(),
+            Text(number.split('-').last,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 18)),
+            if (barcode != null)
+              Center(
+                child: Semantics(
+                  label: 'باركود الطلب',
+                  child: FractionallySizedBox(
+                    widthFactor: .75,
+                    child: SizedBox(
+                      height: 56,
+                      child: CustomPaint(painter: _BarcodePainter(barcode)),
+                    ),
+                  ),
                 ),
               ),
+            Text(number,
+                textAlign: TextAlign.center, textDirection: TextDirection.ltr),
+            const SizedBox(height: 12),
+            _line('اسم العميل', _text('customer')),
+            _line('رقم الجوال', _text('phone')),
+            _line('الفرع', _text('branch')),
+            _line('المدينة', _text('city')),
+            _line('العنوان', _text('street_address')),
+            _line('تاريخ الطلب', _text('created_at')),
+            const _DashedLine(),
+            _line('نوع التوصيل', _text('delivery')),
+            _line('تاريخ التسليم', _text('delivery_date_text')),
+            _line('فترة', _text('delivery_period')),
+            const _DashedLine(),
+            Text('الملاحظات: ${_text('notes')}'),
+            const SizedBox(height: 8),
+            Table(
+              textDirection: TextDirection.rtl,
+              border: TableBorder.all(),
+              columnWidths: const {
+                0: FlexColumnWidth(3),
+                1: FlexColumnWidth(2.4),
+                2: FlexColumnWidth(1.7),
+                3: FlexColumnWidth(3),
+              },
+              children: [
+                TableRow(children: [
+                  for (final label in const [
+                    'التجهيز',
+                    'التقطيع',
+                    'الكمية',
+                    'الوصف'
+                  ])
+                    _cell(label, bold: true),
+                ]),
+                for (final item in _rows('items'))
+                  TableRow(children: [
+                    _cell([
+                      item['packaging'],
+                      ...((item['preferences'] as List?) ?? const []),
+                      item['notes'],
+                    ].nonNulls.join('، ')),
+                    _cell('${item['cutting'] ?? ''}'),
+                    _cell('${item['quantity']}'),
+                    _cell([
+                      item['name'],
+                      item['variant'],
+                      item['portion'],
+                      _money(item['amount']),
+                    ].nonNulls.join('\n')),
+                  ]),
+              ],
             ),
-          Text(_text('number'),
-              textAlign: TextAlign.center,
-              textDirection: TextDirection.ltr,
-              style: heading),
-          Text(_text('created_at'),
-              textAlign: TextAlign.center,
-              textDirection: TextDirection.ltr,
-              style: small),
-          const Divider(height: 28),
-          Text('بيانات العميل والتوصيل', style: heading),
-          for (final field in const {
-            'customer': 'العميل',
-            'phone': 'رقم الجوال',
-            'branch': 'الفرع',
-            'address': 'العنوان',
-            'delivery': 'نوع التوصيل',
-            'delivery_date': 'تاريخ التسليم',
-            'delivery_period': 'الفترة',
-          }.entries)
-            if (_text(field.key).isNotEmpty)
-              _row(field.value, _text(field.key),
-                  digits: const {'phone', 'delivery_date', 'delivery_period'}
-                      .contains(field.key)),
-          if (_text('notes').isNotEmpty) ...[
-            const Divider(height: 28),
-            Text('ملاحظات الطلب', style: heading),
-            Text(_text('notes'), style: small),
+            const _DashedLine(),
+            for (final row in _rows('totals'))
+              _line(row['label'] as String, _money(row['amount'])),
+            _line('الإجمالي', _money(invoice['total']), bold: true),
+            if (invoice['includes_tax'] == true)
+              const Text('المجموع يشمل ضريبة القيمة المضافة'),
+            if (invoice['weight_adjustment'] != null) ...[
+              _line('تسوية فرق الوزن', _money(invoice['weight_adjustment'])),
+              _line('الإجمالي بعد التسوية', _money(invoice['current_total'])),
+            ],
+            const _DashedLine(),
+            _line('طريقة الدفع', _text('payment_method')),
+            _line('حالة الدفع',
+                OrderRecord.paymentStatusText(_text('payment_status')) ?? ''),
+            _line('حالة الطلب', _text('order_status')),
           ],
-          const Divider(height: 28),
-          Text('المنتجات والتجهيز', style: heading),
-          for (final item in _rows('items')) ...[
-            const SizedBox(height: 7),
-            _row(item['name'] as String, _money(item['amount']), digits: true),
-            Text(
-              [
-                'الكمية ${item['quantity']}',
-                if (item['variant'] != null) item['variant'],
-                if (item['portion'] != null) item['portion'],
-                if (item['cutting'] != null) 'التقطيع: ${item['cutting']}',
-                if (item['packaging'] != null) 'التغليف: ${item['packaging']}',
-                ...((item['preferences'] as List?) ?? const []),
-                if (item['notes'] != null) item['notes'],
-              ].join(' · '),
-              style: small,
-            ),
-          ],
-          const Divider(height: 28),
-          for (final row in _rows('totals'))
-            _row(row['label'] as String, _money(row['amount']), digits: true),
-          _row('إجمالي الطلب الأصلي', _money(invoice['total']),
-              digits: true, style: heading),
-          if (invoice['weight_adjustment'] != null) ...[
-            _row('تسوية فرق الوزن', _money(invoice['weight_adjustment']),
-                digits: true),
-            _row('الإجمالي بعد التسوية', _money(invoice['current_total']),
-                digits: true),
-          ],
-          const Divider(height: 28),
-          Text('بيانات الدفع', style: heading),
-          _row('الطريقة', _text('payment_method')),
-          _row('حالة الدفع',
-              OrderRecord.paymentStatusText(_text('payment_status')) ?? ''),
-          if (_text('order_status').isNotEmpty)
-            _row('حالة الطلب', _text('order_status')),
-          _row('المدفوع عبر البوابة', _money(invoice['paid_amount']),
-              digits: true, style: heading),
-          _row('تاريخ الدفع', _text('paid_at'), digits: true),
-          _row('مرجع الدفع', _text('payment_reference'), digits: true),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _row(String label, String value,
-          {bool digits = false, TextStyle? style}) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: Text(label, style: style)),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                value,
-                textDirection: digits ? TextDirection.ltr : null,
-                textAlign: digits ? TextAlign.left : TextAlign.end,
-                style: style,
-              ),
-            ),
-          ],
-        ),
+  /// One "label: value" line; the value is isolated so numbers keep their order.
+  Widget _line(String label, String value,
+          {bool center = false, bool bold = false}) =>
+      value.isEmpty
+          ? const SizedBox.shrink()
+          : Text('$label: \u2068$value\u2069',
+              textAlign: center ? TextAlign.center : null,
+              style:
+                  bold ? const TextStyle(fontWeight: FontWeight.w800) : null);
+
+  Widget _cell(String text, {bool bold = false}) => Padding(
+        padding: const EdgeInsets.all(4),
+        child: Text(text,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 12, fontWeight: bold ? FontWeight.w800 : null)),
+      );
+}
+
+class _DashedLine extends StatelessWidget {
+  const _DashedLine();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Text('-' * 120,
+            maxLines: 1, softWrap: false, overflow: TextOverflow.clip),
       );
 }
 
