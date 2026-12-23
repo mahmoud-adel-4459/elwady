@@ -576,7 +576,7 @@ class _CartScreenState extends State<CartScreen> {
                                   '- ${money(app.cartDiscount, currency: app.cartCurrency)}'),
                             if (app.cartTax > 0)
                               bill(
-                                  'ضريبة القيمة المضافة',
+                                  'ضريبة القيمة المضافة (مشمولة)',
                                   money(app.cartTax,
                                       currency: app.cartCurrency)),
                             const Divider(height: 24),
