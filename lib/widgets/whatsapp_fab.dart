@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../core/constants/contact.dart';
+import 'package:provider/provider.dart';
+import '../providers/app_provider.dart';
 import 'external_links.dart';
 
 /// Floating WhatsApp button that opens a chat with the store.
@@ -9,7 +10,9 @@ class WhatsAppFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (kWhatsAppNumber.isEmpty) return const SizedBox.shrink();
+    if (!context.watch<AppProvider>().contact.containsKey('whatsapp')) {
+      return const SizedBox.shrink();
+    }
     return Semantics(
         button: true,
         label: 'تواصل عبر واتساب',

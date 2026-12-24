@@ -34,9 +34,14 @@ class AppProvider extends ChangeNotifier {
   /// Keeps the API session token across launches (Android Keystore / iOS Keychain).
   final FlutterSecureStorage? sessionStorage;
   static const _sessionTokenKey = 'session_token';
+  static const _pendingSignOutKey = 'pending_sign_out';
   List<String> deliveryCities = const [];
   Map<String, String> _appTexts = const {};
   String? appLogoUrl;
+
+  /// Contact details set in the dashboard: `whatsapp`, `phone`, `snapchat`,
+  /// `facebook` and `tiktok`. Missing ones stay hidden in the app.
+  Map<String, String> contact = const {};
 
   String appText(String defaultText) =>
       ArabicNumbers.toEnglish(_appTexts[defaultText] ?? defaultText);
@@ -61,6 +66,7 @@ class AppProvider extends ChangeNotifier {
       final tab = prefs.getInt('tab');
       if (tab != null && tab >= 0 && tab < 5) _currentTab = tab;
       if (accountApi != null) {
+        unawaited(_retryPendingSignOut());
         final token = await _readStoredToken();
         if (token != null &&
             _currentFlow.index >= AppFlow.locationPermission.index) {
@@ -346,6 +352,7 @@ class AppProvider extends ChangeNotifier {
     final logo = content['logo'] as String?;
     appLogoUrl = logo == null ? null : api.baseUrl.resolve(logo).toString();
     _appTexts = texts;
+    contact = Map<String, String>.from(content['contact'] as Map? ?? const {});
     notifyListeners();
   }
 
@@ -833,18 +840,43 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Signs out on this device at once; a slow or unreachable server must never
+  /// keep the customer signed in.
   Future<void> signOut() async {
-    if (cartBusy) throw StateError('Cart operation is in progress');
-    if (authenticated) {
-      try {
-        await accountApi!.request('POST', 'auth/logout', token: _sessionToken);
-      } on AccountApiException catch (error) {
-        if (error.status != 401) rethrow;
-      }
+    final token = _sessionToken;
+    if (token != null) {
       await _clearSession();
+      unawaited(_revokeSession(token));
     }
     setTab(0);
     setFlow(AppFlow.login);
+  }
+
+  /// Ends the session on the server, which also stops its notifications to
+  /// this device. The token is kept until the server answers.
+  Future<void> _revokeSession(String token) async {
+    try {
+      await sessionStorage?.write(key: _pendingSignOutKey, value: token);
+    } catch (_) {
+      // Without secure storage there is just no retry.
+    }
+    try {
+      await accountApi!.request('POST', 'auth/logout', token: token);
+    } on AccountApiException catch (error) {
+      if (error.status >= 500) return;
+    } catch (_) {
+      return; // Offline: retried on the next launch.
+    }
+    try {
+      await sessionStorage?.delete(key: _pendingSignOutKey);
+    } catch (_) {}
+  }
+
+  Future<void> _retryPendingSignOut() async {
+    try {
+      final token = await sessionStorage?.read(key: _pendingSignOutKey);
+      if (token != null) await _revokeSession(token);
+    } catch (_) {}
   }
 
   /// Forgets the server session and every piece of account data it loaded.
@@ -1066,11 +1098,14 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>> _accountRequest(String method, String path,
-      {Map<String, dynamic>? body, String? idempotencyKey}) {
+      {Map<String, dynamic>? body, String? idempotencyKey}) async {
     final token = _sessionToken;
     if (token == null) throw const AccountApiException(401, null);
-    return accountApi!.request(method, path,
+    final data = await accountApi!.request(method, path,
         token: token, body: body, idempotencyKey: idempotencyKey);
+    // Signed out meanwhile: this data belongs to the previous customer.
+    if (token != _sessionToken) throw const AccountApiException(401, null);
+    return data;
   }
 
   /// "ذبيحة نعيمي (هرفي وسط · نصف ذبيحة)" from the order-time snapshot.

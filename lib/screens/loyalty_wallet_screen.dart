@@ -87,6 +87,7 @@ class _LoyaltyWalletScreenState extends State<LoyaltyWalletScreen> {
                               ? app.serverLoyaltyBalance
                               : loyalty.balance,
                           minimumPoints: app.serverMinimumPoints,
+                          pointValue: app.sarPerPoint,
                         ),
                         if (server) ...[
                           const SizedBox(height: 20),

@@ -11,12 +11,16 @@ const _goldSoft = Color(0xFFFFD27A);
 class LoyaltyCard extends StatelessWidget {
   final int balance;
   final int? minimumPoints;
+
+  /// Riyals one point is worth; the value stays hidden while it is unknown.
+  final double? pointValue;
   final bool compact;
   final VoidCallback? onTap;
   const LoyaltyCard(
       {super.key,
       required this.balance,
       this.minimumPoints,
+      this.pointValue,
       this.compact = false,
       this.onTap});
 
@@ -102,20 +106,21 @@ class LoyaltyCard extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                   color: Color(0xB3FFFFFF)))),
                       const Spacer(),
-                      Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                              color: const Color(0x26FFD27A),
-                              borderRadius: BorderRadius.circular(20),
-                              border:
-                                  Border.all(color: const Color(0x66FFD27A))),
-                          child: Text(
-                              'تعادل ${money(balance / LoyaltyConfig.pointsPerCurrency)}',
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: _goldSoft))),
+                      if (pointValue case final value?)
+                        Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                                color: const Color(0x26FFD27A),
+                                borderRadius: BorderRadius.circular(20),
+                                border:
+                                    Border.all(color: const Color(0x66FFD27A))),
+                            child: Text(
+                                'تعادل ${money(balance * value, currency: 'SAR')}',
+                                style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: _goldSoft))),
                     ]),
                     SizedBox(height: compact ? 14 : 20),
                     ClipRRect(

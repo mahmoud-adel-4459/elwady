@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/colors.dart';
-import '../core/constants/contact.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator;
 import '../core/utils/arabic_numbers.dart';
 import '../data/device_location.dart';
@@ -165,102 +164,105 @@ class _SupportScreenState extends State<SupportScreen> {
                   ]))));
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-      body: ContentWidth(
-          maxWidth: 720,
-          child: SafeArea(
-              child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
-                  children: [
-                ScreenHeading(
-                    title: 'المساعدة والدعم',
-                    onBack: () => Navigator.pop(context)),
-                if (kWhatsAppNumber.isNotEmpty || kSupportPhone.isNotEmpty)
-                  Row(spacing: 12, children: [
-                    if (kWhatsAppNumber.isNotEmpty)
-                      contactTile(
-                          Icons.phone,
-                          'واتساب',
-                          'تواصل معنا',
-                          const Color(0xFFD0F4DC),
-                          const Color(0xFF26CE50),
-                          () => openWhatsApp(context)),
-                    if (kSupportPhone.isNotEmpty)
-                      contactTile(
-                          Icons.headset_mic_outlined,
-                          'اتصال',
-                          'خدمة العملاء',
-                          AppColors.deerBlood50,
-                          AppColors.deerBlood500, () {
-                        Clipboard.setData(
-                            const ClipboardData(text: kSupportPhone));
-                        showSnack(
-                            context, 'تم نسخ رقم خدمة العملاء: $kSupportPhone');
-                      }),
-                  ]),
-                const Padding(
-                    padding: EdgeInsets.only(top: 22, bottom: 10),
-                    child: AppText('الأسئلة الشائعة',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w800))),
-                DesignPanel(
-                    padding: EdgeInsets.zero,
-                    radius: 16,
-                    child: Column(children: [
-                      for (int i = 0; i < faqs.length; i++) ...[
-                        InkWell(
-                            onTap: () =>
-                                setState(() => open = open == i ? null : i),
-                            child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(children: [
-                                        Expanded(
-                                            child: AppText(faqs[i].$1,
-                                                style: const TextStyle(
-                                                    fontSize: 13,
-                                                    fontWeight:
-                                                        FontWeight.w700))),
-                                        Icon(
-                                            open == i
-                                                ? Icons.keyboard_arrow_up
-                                                : Icons.keyboard_arrow_down,
-                                            size: 20,
-                                            color: AppColors.textMuted),
-                                      ]),
-                                      if (open == i)
-                                        Padding(
-                                            padding:
-                                                const EdgeInsets.only(top: 8),
-                                            child: AppText(faqs[i].$2,
-                                                style: const TextStyle(
-                                                    fontSize: 12,
-                                                    height: 1.7,
-                                                    color:
-                                                        AppColors.textMuted))),
-                                    ]))),
-                        if (i < faqs.length - 1) const Divider(height: 1),
-                      ]
-                    ])),
-                const Padding(
-                    padding: EdgeInsets.only(top: 22, bottom: 10),
-                    child: AppText('أرسل لنا رسالة',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w800))),
-                TextField(
-                    controller: message,
-                    minLines: 4,
-                    maxLines: 6,
-                    decoration: designInput('اكتب استفسارك أو ملاحظتك هنا')),
-                const SizedBox(height: 14),
-                PrimaryButton(
-                    label: 'إرسال',
-                    height: 52,
-                    onPressed: sending ? null : send),
-              ]))));
+  Widget build(BuildContext context) {
+    final contact = context.watch<AppProvider>().contact;
+    final whatsapp = contact['whatsapp'];
+    final phone = contact['phone'];
+    return Scaffold(
+        body: ContentWidth(
+            maxWidth: 720,
+            child: SafeArea(
+                child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                    children: [
+                  ScreenHeading(
+                      title: 'المساعدة والدعم',
+                      onBack: () => Navigator.pop(context)),
+                  if (whatsapp != null || phone != null)
+                    Row(spacing: 12, children: [
+                      if (whatsapp != null)
+                        contactTile(
+                            Icons.phone,
+                            'واتساب',
+                            'تواصل معنا',
+                            const Color(0xFFD0F4DC),
+                            const Color(0xFF26CE50),
+                            () => openWhatsApp(context)),
+                      if (phone != null)
+                        contactTile(
+                            Icons.headset_mic_outlined,
+                            'اتصال',
+                            'خدمة العملاء',
+                            AppColors.deerBlood50,
+                            AppColors.deerBlood500, () {
+                          Clipboard.setData(ClipboardData(text: phone));
+                          showSnack(context, 'تم نسخ رقم خدمة العملاء: $phone');
+                        }),
+                    ]),
+                  const Padding(
+                      padding: EdgeInsets.only(top: 22, bottom: 10),
+                      child: AppText('الأسئلة الشائعة',
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w800))),
+                  DesignPanel(
+                      padding: EdgeInsets.zero,
+                      radius: 16,
+                      child: Column(children: [
+                        for (int i = 0; i < faqs.length; i++) ...[
+                          InkWell(
+                              onTap: () =>
+                                  setState(() => open = open == i ? null : i),
+                              child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(children: [
+                                          Expanded(
+                                              child: AppText(faqs[i].$1,
+                                                  style: const TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w700))),
+                                          Icon(
+                                              open == i
+                                                  ? Icons.keyboard_arrow_up
+                                                  : Icons.keyboard_arrow_down,
+                                              size: 20,
+                                              color: AppColors.textMuted),
+                                        ]),
+                                        if (open == i)
+                                          Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 8),
+                                              child: AppText(faqs[i].$2,
+                                                  style: const TextStyle(
+                                                      fontSize: 12,
+                                                      height: 1.7,
+                                                      color: AppColors
+                                                          .textMuted))),
+                                      ]))),
+                          if (i < faqs.length - 1) const Divider(height: 1),
+                        ]
+                      ])),
+                  const Padding(
+                      padding: EdgeInsets.only(top: 22, bottom: 10),
+                      child: AppText('أرسل لنا رسالة',
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w800))),
+                  TextField(
+                      controller: message,
+                      minLines: 4,
+                      maxLines: 6,
+                      decoration: designInput('اكتب استفسارك أو ملاحظتك هنا')),
+                  const SizedBox(height: 14),
+                  PrimaryButton(
+                      label: 'إرسال',
+                      height: 52,
+                      onPressed: sending ? null : send),
+                ]))));
+  }
 }
 
 // ---------------------------------------------------------------------------

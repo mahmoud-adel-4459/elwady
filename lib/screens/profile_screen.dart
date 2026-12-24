@@ -1,8 +1,8 @@
 import '../widgets/app_content_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/colors.dart';
-import '../core/constants/contact.dart';
 import '../core/utils/arabic_numbers.dart';
 import '../providers/app_provider.dart';
 import '../providers/loyalty_provider.dart';
@@ -22,13 +22,21 @@ class ProfileScreen extends StatelessWidget {
     final app = context.watch<AppProvider>();
     void openSupport() => Navigator.push(context,
         MaterialPageRoute<void>(builder: (_) => const SupportScreen()));
+    final socialPages = [
+      for (final (network, name) in const [
+        ('snapchat', 'سناب شات'),
+        ('facebook', 'فيسبوك'),
+        ('tiktok', 'تيك توك'),
+      ])
+        if (app.contact[network] case final url?) (network, name, url),
+    ];
     return Scaffold(
         body: ContentWidth(
             maxWidth: 720,
             child: SafeArea(
                 bottom: false,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 110),
+                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 170),
                   child: Column(children: [
                     Container(
                         constraints: const BoxConstraints(minHeight: 76),
@@ -79,6 +87,7 @@ class ProfileScreen extends StatelessWidget {
                             ? app.serverLoyaltyBalance
                             : context.watch<LoyaltyProvider>().balance,
                         minimumPoints: app.serverMinimumPoints,
+                        pointValue: app.sarPerPoint,
                         onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute<void>(
@@ -140,21 +149,10 @@ class ProfileScreen extends StatelessWidget {
                             message: 'هل تريد تسجيل الخروج من حسابك؟',
                             confirmLabel: 'تسجيل الخروج',
                             icon: Icons.logout);
-                        if (ok && context.mounted) {
-                          try {
-                            await app.signOut();
-                          } catch (_) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content: AppText(
-                                          'تعذّر تسجيل الخروج. جرّب مرة أخرى.')));
-                            }
-                          }
-                        }
+                        if (ok) await app.signOut();
                       }, last: true),
                     ]),
-                    if (kWhatsAppNumber.isNotEmpty) ...[
+                    if (app.contact.containsKey('whatsapp')) ...[
                       const SizedBox(height: 14),
                       InkWell(
                           onTap: () => openWhatsApp(context),
@@ -193,6 +191,15 @@ class ProfileScreen extends StatelessWidget {
                                     ])),
                                 Icon(Icons.chevron_right, size: 16),
                               ]))),
+                    ],
+                    if (socialPages.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            for (final (network, name, url) in socialPages)
+                              _Social(network: network, name: name, url: url),
+                          ]),
                     ],
                     const SizedBox(height: 16),
                     const AppText('إصدار التطبيق: 1.0.0',
@@ -245,4 +252,25 @@ class ProfileScreen extends StatelessWidget {
                   size: 16, color: AppColors.textMuted),
             ]),
           ));
+}
+
+class _Social extends StatelessWidget {
+  final String network;
+  final String name;
+  final String url;
+  const _Social({required this.network, required this.name, required this.url});
+  @override
+  Widget build(BuildContext context) => InkWell(
+      onTap: () => openSocialPage(context, url),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: [
+            SvgPicture.asset('assets/images/social_$network.svg',
+                width: 24, height: 24),
+            const SizedBox(height: 4),
+            AppText(name,
+                style:
+                    const TextStyle(fontSize: 11, color: AppColors.textMuted))
+          ])));
 }

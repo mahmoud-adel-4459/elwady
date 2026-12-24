@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/constants/contact.dart';
+import '../providers/app_provider.dart';
 import 'app_content_widgets.dart';
 
 Future<void> _open(BuildContext context, String url, String failure) async {
@@ -18,8 +20,13 @@ Future<void> _open(BuildContext context, String url, String failure) async {
   }
 }
 
-Future<void> openWhatsApp(BuildContext context) =>
-    _open(context, 'https://wa.me/$kWhatsAppNumber', 'تعذّر فتح واتساب');
+Future<void> openWhatsApp(BuildContext context) => _open(
+    context,
+    'https://wa.me/${context.read<AppProvider>().contact['whatsapp']}',
+    'تعذّر فتح واتساب');
+
+Future<void> openSocialPage(BuildContext context, String url) =>
+    _open(context, url, 'تعذّر فتح الرابط');
 
 Future<void> openPrivacyPolicy(BuildContext context) =>
     _open(context, kPrivacyPolicyUrl, 'تعذّر فتح سياسة الخصوصية');
