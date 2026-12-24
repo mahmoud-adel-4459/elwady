@@ -6,6 +6,7 @@ import '../models/order_summary.dart';
 import '../providers/app_provider.dart';
 import '../widgets/design_widgets.dart';
 import '../core/utils/responsive.dart';
+import 'order_invoice_screen.dart';
 
 class ThankYouScreen extends StatelessWidget {
   final OrderSummary order;
@@ -18,6 +19,12 @@ class ThankYouScreen extends StatelessWidget {
       Navigator.pop(context);
     }
 
+    final record = context
+        .watch<AppProvider>()
+        .orders
+        .where((item) =>
+            item.invoiceAvailable && item.summary.reference == order.reference)
+        .firstOrNull;
     return Scaffold(
         body: ContentWidth(
             maxWidth: 720,
@@ -130,6 +137,20 @@ class ThankYouScreen extends StatelessWidget {
                                         height: 52,
                                         onPressed: () => finish(3)),
                                     const SizedBox(height: 12),
+                                    if (record?.serverId case final id?) ...[
+                                      PrimaryButton(
+                                          label: 'عرض الفاتورة',
+                                          height: 52,
+                                          outlined: true,
+                                          onPressed: () => Navigator.push(
+                                              context,
+                                              MaterialPageRoute<void>(
+                                                  builder: (_) =>
+                                                      OrderInvoiceScreen(
+                                                          orderId: id,
+                                                          order: record)))),
+                                      const SizedBox(height: 12),
+                                    ],
                                     PrimaryButton(
                                         label: 'العودة للرئيسية',
                                         height: 52,

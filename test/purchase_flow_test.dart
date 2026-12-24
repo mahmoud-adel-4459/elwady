@@ -222,6 +222,37 @@ void main() {
     expect(app.cartItems, isEmpty);
   });
 
+  testWidgets('A sold out product tells the customer why it was not added',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = _SoldOutProvider();
+    addTearDown(app.dispose);
+    const product = Product(
+      id: 'sold-out',
+      title: 'نعيمي كامل',
+      subtitle: '',
+      category: 'slaughtered',
+      price: 1450,
+      currency: 'SAR',
+      unit: 'قطعة',
+      baseWeight: 1,
+      mainImage: 'assets/images/steak.jpg',
+      rating: 0,
+      reviewsCount: 0,
+      description: '',
+      fromCatalogApi: true,
+      sizeOptions: [SizeOption('لباني', 1450)],
+    );
+    await tester
+        .pumpWidget(host(app, const ProductDetailsScreen(product: product)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('أضف للسلة'));
+    await tester.pumpAndSettle();
+    expect(find.text('الكمية المطلوبة غير متوفرة حاليًا.'), findsOneWidget);
+  });
+
   for (final (label, tab) in [('إتمام الطلب', 2), ('متابعة التسوق', 0)]) {
     testWidgets('Adding a product offers "$label"', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
@@ -457,4 +488,14 @@ void main() {
     expect(app.customerName, 'محمد');
     app.dispose();
   });
+}
+
+class _SoldOutProvider extends AppProvider {
+  _SoldOutProvider() : super(initialCatalog: fixtureCatalog);
+
+  @override
+  Future<void> submitCartItem(CartItem item,
+          {String? weightId, String? cuttingId}) async =>
+      throw const AccountApiException(
+          422, 'INSUFFICIENT_STOCK', 'الكمية المطلوبة غير متوفرة حاليًا.');
 }

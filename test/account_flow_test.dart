@@ -13,8 +13,10 @@ import 'package:alwady_app/screens/account_screens.dart';
 import 'package:alwady_app/screens/cart_screen.dart';
 import 'package:alwady_app/screens/login_screen.dart';
 import 'package:alwady_app/screens/checkout_screen.dart';
+import 'package:alwady_app/screens/order_invoice_screen.dart';
 import 'package:alwady_app/screens/orders_screen.dart';
 import 'package:alwady_app/screens/thank_you_screen.dart';
+import 'package:alwady_app/widgets/design_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -219,6 +221,14 @@ void main() {
       expect(api.walletCheckoutBody?['payment_method'], 'wallet');
       expect(api.walletCheckoutBody?.containsKey('loyalty_points'), isFalse);
       expect(find.byType(ThankYouScreen), findsOneWidget);
+      expect(app.orders.first.invoiceAvailable, isTrue);
+      final invoice = find.widgetWithText(PrimaryButton, 'عرض الفاتورة');
+      await tester.ensureVisible(invoice);
+      await tester.tap(invoice);
+      await tester.pumpAndSettle();
+      expect(find.byType(OrderInvoiceScreen), findsOneWidget);
+      expect(find.textContaining('313107759400003'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -296,7 +306,22 @@ void main() {
     });
   });
 
-  testWidgets('only confirmed gateway orders link to the customer invoice',
+  test('opening the orders tab reloads the orders', () async {
+    final api = StoreApiFixture();
+    final app = AppProvider(accountApi: api);
+    addTearDown(app.dispose);
+    await app.requestPhoneCode('511100098', '+966');
+    await app.verifyPhoneCode('1234');
+    await app.saveNewAccount(name: 'عميل جديد', email: '', city: 'الرياض');
+    expect(app.orders, isEmpty);
+
+    api.showInvoiceOrders = true;
+    app.setTab(3);
+    await pumpEventQueue();
+    expect(app.orders, hasLength(2));
+  });
+
+  testWidgets('only orders with an available invoice link to it',
       (tester) async {
     tester.view.physicalSize = const Size(320, 720);
     tester.view.devicePixelRatio = 1;
@@ -808,6 +833,7 @@ class StoreApiFixture extends AccountApi {
               },
         ];
       case 'orders/paid-id/invoice':
+      case 'orders/order-id/invoice':
         expect(method, 'GET');
         return {
           'number': 'AW-PAID',
@@ -899,6 +925,7 @@ class StoreApiFixture extends AccountApi {
             'id': 'order-id',
             'order_number': 'AW-ORDER-2',
             'status': 'placed',
+            'customer_invoice_available': true,
             'created_at': '2030-01-01T12:00:00Z',
           };
         }

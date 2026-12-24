@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/colors.dart';
 import '../core/utils/arabic_numbers.dart';
+import '../data/account_api.dart';
 import '../models/product.dart';
 import '../models/cart_item.dart';
 import '../models/customization_options.dart';
@@ -296,12 +297,18 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       } else {
         await app.submitCartItem(item, weightId: weightId, cuttingId: cut?.id);
       }
-    } catch (_) {
+    } catch (error) {
+      final stockReason = error is AccountApiException &&
+              const {'INSUFFICIENT_STOCK', 'PRODUCT_UNAVAILABLE'}
+                  .contains(error.code)
+          ? error.message
+          : null;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: AppText(editingIndex != null
-                ? 'تعذّر حفظ التعديلات. حاول مرة أخرى.'
-                : 'تعذّر إضافة المنتج إلى السلة. راجع التوفر والعنوان.')));
+            content: AppText(stockReason ??
+                (editingIndex != null
+                    ? 'تعذّر حفظ التعديلات. حاول مرة أخرى.'
+                    : 'تعذّر إضافة المنتج إلى السلة. راجع التوفر والعنوان.'))));
       }
       return;
     }

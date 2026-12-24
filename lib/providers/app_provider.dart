@@ -434,6 +434,7 @@ class AppProvider extends ChangeNotifier {
     if (index == 0 || index == 1) {
       _resetCatalogNavigation();
     }
+    if (index == 3) unawaited(refreshOrders());
     _persist();
     notifyListeners();
   }
@@ -1423,6 +1424,7 @@ class AppProvider extends ChangeNotifier {
             number: 0,
             serverId: result['id'] as String,
             status: result['status'] as String,
+            invoiceAvailable: result['customer_invoice_available'] == true,
             summary: confirmed,
             paymentMethod: result['payment_method'] as String? ?? paymentMethod,
             paymentStatus: result['payment_status'] as String?,
