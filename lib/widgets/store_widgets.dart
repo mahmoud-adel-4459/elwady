@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'app_content_widgets.dart';
 import 'package:flutter/material.dart';
 import 'customer_avatar.dart';
@@ -596,65 +598,98 @@ class _PromotionSlider extends StatefulWidget {
   State<_PromotionSlider> createState() => _PromotionSliderState();
 }
 
-/// Banners move only when the customer swipes them (no auto-advance).
+/// Banners advance by themselves in an endless loop; a swipe restarts the wait.
 class _PromotionSliderState extends State<_PromotionSlider> {
   // Each banner takes this share of the width so its neighbours peek in.
   static const _fraction = 0.92;
-  final controller = PageController(viewportFraction: _fraction);
-  int index = 0;
+  static const _interval = Duration(seconds: 4);
+  late final bool _loops = widget.banners.length > 1;
+  // Starting far from page 0 lets the customer swipe back past the first banner.
+  late int page = _loops ? widget.banners.length * 1000 : 0;
+  late final controller =
+      PageController(viewportFraction: _fraction, initialPage: page);
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleNext();
+  }
+
+  void _scheduleNext() {
+    _timer?.cancel();
+    if (_loops) _timer = Timer(_interval, () => _goTo(page + 1));
+  }
+
+  void _goTo(int target) => controller.animateToPage(target,
+      duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification is ScrollStartNotification) _timer?.cancel();
+    if (notification is ScrollEndNotification) _scheduleNext();
+    return false;
+  }
 
   @override
   void dispose() {
+    _timer?.cancel();
     controller.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        AspectRatio(
-            aspectRatio: 2 / _fraction,
-            child: PageView.builder(
-                controller: controller,
-                clipBehavior: Clip.none,
-                itemCount: widget.banners.length,
-                onPageChanged: (i) => setState(() => index = i),
-                itemBuilder: (_, i) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: Semantics(
-                        button: true,
-                        label: widget.banners[i].title,
-                        child: GestureDetector(
-                            onTap: () => openCatalogPromotion(
-                                context, widget.banners[i]),
-                            child: ClipRRect(
-                                borderRadius: BorderRadius.circular(20),
-                                child: CatalogImage(widget.banners[i].image!,
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
-                                    height: double.infinity))))))),
-        if (widget.banners.length > 1) ...[
-          const SizedBox(height: 10),
-          Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                  widget.banners.length,
-                  (i) => GestureDetector(
-                      onTap: () => controller.animateToPage(i,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut),
-                      child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2.5),
-                          child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 300),
-                              width: i == index ? 20 : 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                  color: i == index
-                                      ? AppColors.deerBlood500
-                                      : const Color(0xFFD9D4D4),
-                                  borderRadius: BorderRadius.circular(3))))))),
-        ],
-      ]);
+  Widget build(BuildContext context) {
+    final count = widget.banners.length;
+    final index = page % count;
+    return Column(children: [
+      AspectRatio(
+          aspectRatio: 2 / _fraction,
+          child: NotificationListener<ScrollNotification>(
+              onNotification: _onScroll,
+              child: PageView.builder(
+                  controller: controller,
+                  clipBehavior: Clip.none,
+                  itemCount: _loops ? null : count,
+                  onPageChanged: (i) => setState(() => page = i),
+                  itemBuilder: (_, i) {
+                    final banner = widget.banners[i % count];
+                    return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: Semantics(
+                            button: true,
+                            label: banner.title,
+                            child: GestureDetector(
+                                onTap: () =>
+                                    openCatalogPromotion(context, banner),
+                                child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: CatalogImage(banner.image!,
+                                        fit: BoxFit.cover,
+                                        width: double.infinity,
+                                        height: double.infinity)))));
+                  }))),
+      if (_loops) ...[
+        const SizedBox(height: 10),
+        Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(
+                count,
+                (i) => GestureDetector(
+                    onTap: () => _goTo(page + i - index),
+                    child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                        child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            width: i == index ? 20 : 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                                color: i == index
+                                    ? AppColors.deerBlood500
+                                    : const Color(0xFFD9D4D4),
+                                borderRadius: BorderRadius.circular(3))))))),
+      ],
+    ]);
+  }
 }
 
 /// Two-column grid of the store categories (image with title overlay).

@@ -61,7 +61,8 @@ class ProfileApiFixture extends AccountApi {
     expect(token, 'session-token');
     uploadedFilename = filename;
     uploadedBytes = bytes;
-    avatarUrl = '/storage/avatars/me.jpg'; // Laravel's public disk URL is relative
+    avatarUrl =
+        '/storage/avatars/me.jpg'; // Laravel's public disk URL is relative
     return user;
   }
 }
@@ -101,7 +102,7 @@ void main() {
     expect(app.currentFlow, AppFlow.main);
   });
 
-  testWidgets('home banners do not move on a timer', (tester) async {
+  testWidgets('home banners advance by themselves and loop', (tester) async {
     final app = AppProvider(initialCatalog: (
       categories: fixtureCatalog.categories,
       products: fixtureCatalog.products,
@@ -121,11 +122,33 @@ void main() {
     ));
     addTearDown(app.dispose);
     await tester.pumpWidget(host(app, const Scaffold(body: HomeHero())));
-    await tester.pump(const Duration(seconds: 12));
+    int shownBanner() =>
+        tester
+            .widget<PageView>(find.byType(PageView))
+            .controller!
+            .page!
+            .round() %
+        2;
+    Future<void> waitForNextBanner() async {
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    }
+
+    expect(shownBanner(), 0);
+    await waitForNextBanner();
+    expect(shownBanner(), 1);
+    await waitForNextBanner();
+    expect(shownBanner(), 0);
+
+    // Swiping back from the first banner loops to the last one, and the wait
+    // starts again after the swipe.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
-    final page =
-        tester.widget<PageView>(find.byType(PageView)).controller!.page;
-    expect(page, 0);
+    expect(shownBanner(), 1);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(shownBanner(), 1);
   });
 
   testWidgets('tapping the photo offers gallery, camera and remove',
