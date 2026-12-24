@@ -428,6 +428,9 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   late String type;
   late final TextEditingController details;
   late final TextEditingController city;
+
+  /// The details as last filled by the app; anything else was typed by the customer.
+  late String filledDetails;
   bool makeDefault = false;
   String? error;
 
@@ -435,6 +438,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   void initState() {
     super.initState();
     final e = widget.existing;
+    filledDetails = e?.address ?? '';
     // Server addresses have UUID ids, so match the saved label instead.
     type = e == null
         ? 'home'
@@ -442,7 +446,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
             .firstWhere((t) => t.$1 == e.id || e.label.startsWith(t.$2),
                 orElse: () => types.last)
             .$1;
-    details = TextEditingController(text: e?.address ?? '');
+    details = TextEditingController(text: filledDetails);
     latitude = e?.latitude;
     longitude = e?.longitude;
     city = TextEditingController(
@@ -476,6 +480,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
         latitude = position.latitude;
         longitude = position.longitude;
       });
+      await fillAddress(position.latitude, position.longitude);
     } on DeviceLocationException catch (e) {
       if (mounted) {
         setState(() {
@@ -485,6 +490,29 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       }
     } finally {
       if (mounted) setState(() => locating = false);
+    }
+  }
+
+  Future<void> fillAddress(double latitude, double longitude) async {
+    final cities = context.read<AppProvider>().deliveryCities;
+    try {
+      final found = await addressAt(latitude, longitude, cities);
+      if (!mounted) return;
+      setState(() {
+        if (found.address.isNotEmpty && details.text == filledDetails) {
+          details.text = filledDetails = found.address;
+        }
+        if (cities.isEmpty) return;
+        city.text = found.city ?? '';
+        if (found.city == null) {
+          error = 'موقعك خارج مدن التوصيل. اختر مدينة التوصيل من القائمة.';
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() =>
+            error = 'تم حفظ موقعك، لكن تعذّر جلب العنوان. اكتبه بالتفصيل.');
+      }
     }
   }
 

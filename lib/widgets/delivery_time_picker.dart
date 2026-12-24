@@ -27,7 +27,7 @@ class DeliveryTimePicker extends StatelessWidget {
   final VoidCallback onCalendar;
   final VoidCallback onRetry;
 
-  static const accent = Color(0xFF65193E);
+  static const accent = AppColors.deerBlood500;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -202,7 +202,7 @@ class _DeliveryTile extends StatelessWidget {
       enabled: active,
       child: Material(
         color: selected
-            ? const Color(0xFFFAF2F6)
+            ? AppColors.light100
             : active
                 ? Colors.white
                 : const Color(0xFFF1F1F1),

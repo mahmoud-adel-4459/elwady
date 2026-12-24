@@ -9,10 +9,12 @@ import '../core/utils/arabic_numbers.dart';
 import '../models/product.dart';
 import '../models/cart_item.dart';
 import '../models/customization_options.dart';
+import '../widgets/mini_cart.dart';
 import '../widgets/product_option_cards.dart';
 import '../widgets/product_summary_card.dart';
 import '../providers/app_provider.dart';
 import '../core/utils/responsive.dart';
+import 'flow_screens.dart' show confirmDialog;
 
 const List<CuttingOption> kCuttingOptions = [
   CuttingOption(id: 'cubes', name: 'مكعبات خضار وطبخ (قطع صغيرة)', icon: '🍲'),
@@ -242,6 +244,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     final weight = weights[selectedWeight];
     final app = context.read<AppProvider>();
     if (app.accountApi != null && !app.authenticated) {
+      final ok = await confirmDialog(context,
+          title: 'سجّل دخولك أولًا',
+          message: 'لإتمام طلبك سجّل الدخول أو أنشئ حسابًا جديدًا برقم جوالك.',
+          confirmLabel: 'تسجيل الدخول',
+          icon: Icons.person_outline);
+      if (!ok || !mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
       app.setFlow(AppFlow.login);
       return;
@@ -298,6 +306,15 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       return;
     }
     if (!mounted) return;
+    if (editingIndex == null) {
+      final completeOrder = await showMiniCart(context);
+      if (!mounted) return;
+      if (completeOrder) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        app.setTab(2);
+        return;
+      }
+    }
     Navigator.pop(context);
   }
 

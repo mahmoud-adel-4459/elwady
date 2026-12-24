@@ -181,7 +181,7 @@ void main() {
     expect(find.text('بيانات المنتج', skipOffstage: false), findsNothing);
   });
 
-  testWidgets('Guests adding to the cart are sent to login', (tester) async {
+  testWidgets('Guests ordering see a message that opens login', (tester) async {
     final app = AppProvider(
         initialCatalog: fixtureCatalog,
         accountApi: AccountApi(Uri.parse('https://example.test/api/v1/')));
@@ -206,12 +206,61 @@ void main() {
     await tester
         .pumpWidget(host(app, const ProductDetailsScreen(product: product)));
     await tester.pumpAndSettle();
+    app.setFlow(AppFlow.main);
     await tester.tap(find.text('أضف للسلة'));
     await tester.pumpAndSettle();
+    expect(find.text('سجّل دخولك أولًا'), findsOneWidget);
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+    expect(app.currentFlow, AppFlow.main);
 
+    await tester.tap(find.text('أضف للسلة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تسجيل الدخول'));
+    await tester.pumpAndSettle();
     expect(app.currentFlow, AppFlow.login);
     expect(app.cartItems, isEmpty);
   });
+
+  for (final (label, tab) in [('إتمام الطلب', 2), ('متابعة التسوق', 0)]) {
+    testWidgets('Adding a product offers "$label"', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final app = fixtureAppProvider();
+      final product = app.products.firstWhere((p) => p.id == '1496');
+      await tester.pumpWidget(host(
+          app,
+          Builder(
+              builder: (context) => TextButton(
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                          builder: (_) => ProductDetailsScreen(
+                              product: product,
+                              editing: CartItem(
+                                  product: product,
+                                  weightLabel: '',
+                                  weightMultiplier: 1,
+                                  quantity: 1,
+                                  cut: kCuttingOptions.first.name,
+                                  packaging: 'أكياس حفظ وتجميد خاصة',
+                                  notes: '',
+                                  totalPrice: 0)))),
+                  child: const Text('المتجر')))));
+      await tester.tap(find.text('المتجر'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('أضف للسلة'));
+      await tester.pumpAndSettle();
+      expect(find.text('تمت إضافة المنتج إلى السلة'), findsOneWidget);
+      expect(app.cartItems, hasLength(1));
+
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductDetailsScreen), findsNothing);
+      expect(app.currentTab, tab);
+    });
+  }
 
   testWidgets('Cart lines reopen with their selections and save in place',
       (tester) async {
@@ -324,6 +373,8 @@ void main() {
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
     expect(app.cartItems.length, before + 1);
+    await tester.tap(find.text('متابعة التسوق'));
+    await tester.pumpAndSettle();
     expect(app.cartItems.first.cut, kCuttingOptions.first.name);
     expect(app.cartItems.first.packaging, packaging);
     expect(app.cartItems.first.notes, 'تقطيع رفيع');

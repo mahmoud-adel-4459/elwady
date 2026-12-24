@@ -21,6 +21,7 @@ import 'package:alwady_app/screens/order_tracking_screen.dart';
 import 'package:alwady_app/screens/account_screens.dart';
 import 'package:alwady_app/screens/flow_screens.dart';
 import 'package:alwady_app/screens/notifications_screen.dart';
+import 'package:alwady_app/widgets/mini_cart.dart';
 import 'widget_test.dart' show host;
 
 void main() {
@@ -202,6 +203,14 @@ void main() {
           packaging: 'تغليف عادي',
           notes: '',
           totalPrice: 380));
+      await capture(
+          'mini-cart',
+          Scaffold(
+              body: Builder(
+                  builder: (context) => TextButton(
+                      onPressed: () => showMiniCart(context),
+                      child: const Text('+')))),
+          action: () => tester.tap(find.text('+')));
       app.setTab(2);
       await capture('cart', const MainNavigationScreen());
       await capture('checkout', CheckoutScreen(order: order));
